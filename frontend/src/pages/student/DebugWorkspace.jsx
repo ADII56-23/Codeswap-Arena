@@ -217,8 +217,15 @@ export default function DebugWorkspace() {
                 : `Submitted (${evalResult.testCasesPassed}/${evalResult.totalTestCases} tests passed • ${evalResult.unresolvedErrorsCount} unresolved error(s))`}
             </span>
           </div>
-          <div className="font-mono text-xs flex items-center gap-4">
-            <span>Correct Fixes: <strong>{evalResult.correctFixesCount} / {evalResult.totalInsertedErrors}</strong></span>
+          <div className="font-mono text-xs flex flex-wrap items-center gap-4">
+            <span>Errors Fixed: <strong>{evalResult.correctFixesCount} / {evalResult.totalInsertedErrors}</strong></span>
+            <span>Score: <strong className="text-[#facc15]">{evalResult.totalScore ?? evalResult.automatedScore ?? 0} / 100</strong></span>
+            {evalResult.hiddenTotalCount > 0 && (
+              <span>Hidden: <strong>{evalResult.hiddenPassedCount}/{evalResult.hiddenTotalCount}</strong> ({evalResult.hiddenScore} pts)</span>
+            )}
+            {evalResult.shownTotalCount > 0 && (
+              <span>Shown: <strong>{evalResult.shownPassedCount}/{evalResult.shownTotalCount}</strong> ({evalResult.shownScore} pts)</span>
+            )}
             <span>Time Taken: <strong>{Math.floor((evalResult.timeTakenSeconds || 0) / 60)}m {(evalResult.timeTakenSeconds || 0) % 60}s</strong></span>
           </div>
         </div>
@@ -305,7 +312,7 @@ export default function DebugWorkspace() {
           {/* Bug Explanation Input Box */}
           <div className="bg-[#121215] rounded-2xl border border-[#27272e] p-4 shadow-sm">
             <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1">
-              Bug Explanation & Debugging Rationale (Worth up to 20 Marks)
+              Debugging Notes (Optional — Scored 60 pts Hidden Tests + 40 pts Shown Outputs)
             </label>
             <textarea
               rows={3}

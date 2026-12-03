@@ -43,10 +43,10 @@ async function getRoundLeaderboard(req, res) {
        WHERE p.event_id = $2 AND p.status = 'active'
        ORDER BY 
          ev.is_fully_fixed DESC,
-         CASE WHEN ev.is_fully_fixed THEN ev.time_taken_seconds ELSE 999999 END ASC,
-         ev.unresolved_errors_count ASC,
          ev.correct_fixes_count DESC,
-         ev.total_score DESC, 
+         ev.unresolved_errors_count ASC,
+         ev.total_score DESC,
+         ev.time_taken_seconds ASC,
          ds.submission_time ASC`,
       [id, round.event_id]
     );
@@ -85,7 +85,7 @@ async function getEventLeaderboard(req, res) {
         p.preferred_language,
         p.is_eliminated,
         COALESCE(SUM(ev.automated_score), 0)::numeric as total_auto_score,
-        COALESCE(SUM(ev.organizer_score + ev.explanation_score), 0)::numeric as total_manual_score,
+        COALESCE(SUM(ev.organizer_score), 0)::numeric as total_manual_score,
         COALESCE(SUM(ev.total_score), 0)::numeric as total_score,
         COALESCE(SUM(ev.test_cases_passed), 0)::int as total_tests_passed,
         COALESCE(SUM(ev.correct_fixes_count), 0)::int as correct_fixes_count,
@@ -100,7 +100,8 @@ async function getEventLeaderboard(req, res) {
        GROUP BY p.id, p.participant_code, p.display_name, p.preferred_language, p.is_eliminated
        ORDER BY 
          COALESCE(p.is_eliminated, FALSE) ASC,
-         total_score DESC, 
+         correct_fixes_count DESC,
+         total_score DESC,
          unresolved_errors_count ASC,
          time_taken_seconds ASC`,
       [id]

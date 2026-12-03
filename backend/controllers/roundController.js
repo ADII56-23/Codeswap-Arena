@@ -84,7 +84,7 @@ async function createRound(req, res) {
         parseInt(bug_intro_duration_minutes, 10) || defaultBugMins,
         parseInt(debug_duration_minutes, 10) || defaultDebugMins,
         parseInt(max_errors, 10) || 6,
-        scoring_config ? JSON.stringify(scoring_config) : JSON.stringify({ test_cases: 60, organizer_review: 20, explanation: 20 })
+        scoring_config ? JSON.stringify(scoring_config) : JSON.stringify({ hidden_tests: 60, shown_tests: 40 })
       ]
     );
 
@@ -150,10 +150,10 @@ async function decideAdvancement(req, res) {
        WHERE ev.round_id = $1 AND p.status = 'active'
        ORDER BY
          ev.is_fully_fixed DESC,
-         CASE WHEN ev.is_fully_fixed THEN ev.time_taken_seconds ELSE 999999 END ASC,
-         ev.unresolved_errors_count ASC,
          ev.correct_fixes_count DESC,
-         ev.total_score DESC`,
+         ev.unresolved_errors_count ASC,
+         ev.total_score DESC,
+         ev.time_taken_seconds ASC`,
       [id]
     );
 

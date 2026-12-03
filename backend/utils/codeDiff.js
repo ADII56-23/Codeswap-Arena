@@ -124,7 +124,9 @@ function analyzeDebugFixes({ originalCode, modifiedCode, correctedCode, totalIns
   const modAnalysis = analyzeModifications(originalCode, modifiedCode);
   const insertedCount = Math.max(1, totalInsertedErrors || modAnalysis.errorCount || 1);
 
-  const isFullyFixed = totalTestCases > 0 && testCasesPassed === totalTestCases;
+  const isFullyFixed = totalTestCases > 0
+    ? testCasesPassed === totalTestCases
+    : analyzeModifications(originalCode, correctedCode).errorCount === 0;
   if (isFullyFixed) {
     return {
       totalInsertedErrors: insertedCount,

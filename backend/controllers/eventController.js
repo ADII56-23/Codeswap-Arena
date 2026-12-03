@@ -101,7 +101,7 @@ async function createEvent(req, res) {
 
     const roundsCount = Math.max(1, Math.min(10, parseInt(total_rounds, 10) || 4));
     const maxErrors = Math.max(1, Math.min(20, parseInt(max_errors_per_submission, 10) || 6));
-    const defaultScoring = scoring_config || { test_cases: 60, organizer_review: 20, explanation: 20 };
+    const defaultScoring = scoring_config || { hidden_tests: 60, shown_tests: 40 };
 
     await db.query(
       `INSERT INTO events (

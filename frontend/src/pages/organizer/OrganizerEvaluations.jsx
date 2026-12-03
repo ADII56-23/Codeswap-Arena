@@ -27,9 +27,8 @@ export default function OrganizerEvaluations() {
   const [selectedEval, setSelectedEval] = useState(null);
   const [evalDetails, setEvalDetails] = useState(null);
 
-  // Form states for manual review
-  const [orgScore, setOrgScore] = useState(20);
-  const [expScore, setExpScore] = useState(20);
+  // Form states for verification & optional manual adjustment
+  const [orgScore, setOrgScore] = useState(0);
   const [correctFixes, setCorrectFixes] = useState(0);
   const [unresolvedErrors, setUnresolvedErrors] = useState(0);
   const [isFullyFixed, setIsFullyFixed] = useState(false);
@@ -79,8 +78,7 @@ export default function OrganizerEvaluations() {
       if (res.success && res.data) {
         setSelectedEval(ev);
         setEvalDetails(res.data);
-        setOrgScore(parseFloat(ev.organizer_score || 20));
-        setExpScore(parseFloat(ev.explanation_score || 20));
+        setOrgScore(parseFloat(ev.organizer_score ?? 0));
         setCorrectFixes(parseInt(ev.correct_fixes_count || 0, 10));
         setUnresolvedErrors(parseInt(ev.unresolved_errors_count || 0, 10));
         setIsFullyFixed(Boolean(ev.is_fully_fixed));
@@ -102,8 +100,8 @@ export default function OrganizerEvaluations() {
 
     try {
       await evaluationApi.reviewEvaluation(selectedEval.id, {
-        organizer_score: parseFloat(orgScore),
-        explanation_score: parseFloat(expScore),
+        organizer_score: parseFloat(orgScore) || 0,
+        explanation_score: 0,
         correct_fixes_count: parseInt(correctFixes, 10),
         unresolved_errors_count: parseInt(unresolvedErrors, 10),
         is_fully_fixed: Boolean(isFullyFixed),
@@ -130,7 +128,7 @@ export default function OrganizerEvaluations() {
         <div>
           <h1 className="text-2xl font-extrabold text-white tracking-tight">Evaluations & Manual Review</h1>
           <p className="text-xs text-zinc-400 mt-1">
-            Review automated test case scores, assess bug explanations, and allocate manual marks with audit logging
+            Automatically evaluated by errors fixed, hidden test cases (60 pts), and shown outputs (40 pts)
           </p>
         </div>
 
@@ -325,40 +323,28 @@ export default function OrganizerEvaluations() {
 
               {/* Marks Allocation Inputs */}
               <div className="p-4 rounded-2xl bg-[#1c1a0e]/70 border border-[#facc15]/25 space-y-4">
-                <span className="text-xs font-bold uppercase tracking-wider text-zinc-200 block">
-                  Manual Marks Grading (Max 40 Points)
-                </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+                    Automated Score: {parseFloat(selectedEval?.automated_score || 0).toFixed(1)} / 100 pts (60 Hidden + 40 Shown)
+                  </span>
+                  <span className="text-[11px] text-zinc-400">
+                    Optional organizer bonus/adjustment
+                  </span>
+                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-zinc-300 mb-1">
-                      Organizer Code Review Score (Max 20 pts)
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={20}
-                      step={0.5}
-                      value={orgScore}
-                      onChange={(e) => setOrgScore(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-zinc-300 mb-1">
-                      Bug Explanation & Quality Score (Max 20 pts)
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={20}
-                      step={0.5}
-                      value={expScore}
-                      onChange={(e) => setExpScore(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold"
-                    />
-                  </div>
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                    Optional Organizer Adjustment (pts)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={40}
+                    step={0.5}
+                    value={orgScore}
+                    onChange={(e) => setOrgScore(e.target.value)}
+                    className="w-full max-w-xs px-3 py-2 rounded-xl bg-[#0a0a0b] border border-[#27272e] text-white text-sm font-mono font-bold"
+                  />
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-[#facc15]/20">
@@ -370,7 +356,7 @@ export default function OrganizerEvaluations() {
                       max={20}
                       value={correctFixes}
                       onChange={(e) => setCorrectFixes(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-[#121215]"
+                      className="w-full px-2.5 py-1.5 rounded-xl border border-[#27272e] text-xs font-mono font-bold bg-[#121215] text-white"
                     />
                   </div>
                   <div>
@@ -381,7 +367,7 @@ export default function OrganizerEvaluations() {
                       max={20}
                       value={unresolvedErrors}
                       onChange={(e) => setUnresolvedErrors(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-[#121215]"
+                      className="w-full px-2.5 py-1.5 rounded-xl border border-[#27272e] text-xs font-mono font-bold bg-[#121215] text-white"
                     />
                   </div>
                   <label className="flex items-center gap-2 text-xs font-semibold text-zinc-300 cursor-pointer pt-4">

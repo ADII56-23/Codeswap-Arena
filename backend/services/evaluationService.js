@@ -27,15 +27,24 @@ async function runAutomatedEvaluation({
   );
   const testCases = testRes.rows;
 
-  // 2. Fetch round scoring config
+  // 2. Fetch round scoring config (60 pts hidden test cases + 40 pts shown outputs, no bug explanation marks)
   const roundRes = await db.query(`SELECT scoring_config FROM rounds WHERE id = $1`, [roundId]);
-  const scoringConfig = roundRes.rows[0]?.scoring_config || { test_cases: 60, organizer_review: 20, explanation: 20 };
-  const maxAutoScore = scoringConfig.test_cases || 60;
+  const scoringConfig = roundRes.rows[0]?.scoring_config || { hidden_tests: 60, shown_tests: 40 };
+  const hiddenMax = parseFloat(scoringConfig.hidden_tests ?? scoringConfig.test_cases ?? 60);
+  const shownMax = parseFloat(scoringConfig.shown_tests ?? scoringConfig.public_tests ?? 40);
 
   let passedCount = 0;
+  let hiddenPassedCount = 0;
+  let hiddenTotalCount = 0;
+  let shownPassedCount = 0;
+  let shownTotalCount = 0;
   const evaluationDetails = [];
 
   for (const tc of testCases) {
+    const isHidden = Boolean(tc.is_hidden);
+    if (isHidden) hiddenTotalCount++;
+    else shownTotalCount++;
+
     try {
       const execResult = await executeCode({
         language,
@@ -48,7 +57,11 @@ async function runAutomatedEvaluation({
       const expectedTrimmed = (tc.expected_output || '').trim();
       const isPassed = actualTrimmed === expectedTrimmed && execResult.status === 'Accepted';
 
-      if (isPassed) passedCount++;
+      if (isPassed) {
+        passedCount++;
+        if (isHidden) hiddenPassedCount++;
+        else shownPassedCount++;
+      }
 
       evaluationDetails.push({
         testCaseId: tc.id,
@@ -68,12 +81,31 @@ async function runAutomatedEvaluation({
     }
   }
 
-  // Calculate automatic score proportionally
+  // Calculate automatic score:
+  // - 60 points split evenly across all hidden test cases
+  // - 40 points split evenly across all shown (public) test cases
   const totalTests = testCases.length;
-  const autoScore = totalTests > 0 ? ((passedCount / totalTests) * maxAutoScore) : 0;
-  const roundedAutoScore = Math.round(autoScore * 100) / 100;
+  let hiddenScore = 0;
+  let shownScore = 0;
+  let autoScore = 0;
 
-  // Compute resolved vs unresolved error counts
+  if (hiddenTotalCount > 0 && shownTotalCount > 0) {
+    hiddenScore = (hiddenPassedCount / hiddenTotalCount) * hiddenMax;
+    shownScore = (shownPassedCount / shownTotalCount) * shownMax;
+    autoScore = hiddenScore + shownScore;
+  } else if (hiddenTotalCount > 0) {
+    hiddenScore = (hiddenPassedCount / hiddenTotalCount) * (hiddenMax + shownMax);
+    autoScore = hiddenScore;
+  } else if (shownTotalCount > 0) {
+    shownScore = (shownPassedCount / shownTotalCount) * (hiddenMax + shownMax);
+    autoScore = shownScore;
+  }
+
+  const roundedAutoScore = Math.round(autoScore * 100) / 100;
+  const roundedHiddenScore = Math.round(hiddenScore * 100) / 100;
+  const roundedShownScore = Math.round(shownScore * 100) / 100;
+
+  // Compute resolved vs unresolved error counts automatically
   const fixStats = analyzeDebugFixes({
     originalCode: originalCode || correctedCode,
     modifiedCode: modifiedCode || correctedCode,
@@ -83,7 +115,7 @@ async function runAutomatedEvaluation({
     totalTestCases: totalTests
   });
 
-  // 3. Upsert evaluation record
+  // 3. Upsert evaluation record (explanation_score is always 0.00)
   const evalId = uuidv4();
   const evalRes = await db.query(
     `INSERT INTO evaluations (
@@ -98,7 +130,8 @@ async function runAutomatedEvaluation({
      DO UPDATE SET 
        debug_submission_id = EXCLUDED.debug_submission_id,
        automated_score = EXCLUDED.automated_score,
-       total_score = EXCLUDED.automated_score + evaluations.organizer_score + evaluations.explanation_score,
+       explanation_score = 0.00,
+       total_score = EXCLUDED.automated_score + evaluations.organizer_score,
        test_cases_passed = EXCLUDED.test_cases_passed,
        total_test_cases = EXCLUDED.total_test_cases,
        correct_fixes_count = EXCLUDED.correct_fixes_count,
@@ -141,6 +174,13 @@ async function runAutomatedEvaluation({
   return {
     evaluationId: actualEvalId,
     automatedScore: roundedAutoScore,
+    totalScore: roundedAutoScore,
+    hiddenScore: roundedHiddenScore,
+    shownScore: roundedShownScore,
+    hiddenPassedCount,
+    hiddenTotalCount,
+    shownPassedCount,
+    shownTotalCount,
     testCasesPassed: passedCount,
     totalTestCases: totalTests,
     correctFixesCount: fixStats.correctFixesCount,

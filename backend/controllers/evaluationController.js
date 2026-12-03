@@ -40,7 +40,7 @@ async function getEvaluationsByEvent(req, res) {
       queryStr += ` AND ev.round_id = $2`;
     }
 
-    queryStr += ` ORDER BY ev.is_fully_fixed DESC, CASE WHEN ev.is_fully_fixed THEN ev.time_taken_seconds ELSE 999999 END ASC, ev.unresolved_errors_count ASC, ev.correct_fixes_count DESC, ev.total_score DESC, ds.submission_time ASC`;
+    queryStr += ` ORDER BY ev.is_fully_fixed DESC, ev.correct_fixes_count DESC, ev.unresolved_errors_count ASC, ev.total_score DESC, ev.time_taken_seconds ASC, ds.submission_time ASC`;
 
     const result = await db.query(queryStr, params);
     return success(res, { evaluations: result.rows });
@@ -127,10 +127,10 @@ async function reviewEvaluation(req, res) {
     const current = currentRes.rows[0];
 
     const newOrgScore = organizer_score !== undefined ? parseFloat(organizer_score) : parseFloat(current.organizer_score || 0);
-    const newExpScore = explanation_score !== undefined ? parseFloat(explanation_score) : parseFloat(current.explanation_score || 0);
+    const newExpScore = 0;
     const autoScore = parseFloat(current.automated_score || 0);
 
-    const newTotal = Math.round((autoScore + newOrgScore + newExpScore) * 100) / 100;
+    const newTotal = Math.round((autoScore + newOrgScore) * 100) / 100;
     const newCorrectFixes = correct_fixes_count !== undefined ? parseInt(correct_fixes_count, 10) : current.correct_fixes_count;
     const newUnresolved = unresolved_errors_count !== undefined ? parseInt(unresolved_errors_count, 10) : current.unresolved_errors_count;
     const newFullyFixed = is_fully_fixed !== undefined ? Boolean(is_fully_fixed) : (newUnresolved === 0 && current.is_fully_fixed);

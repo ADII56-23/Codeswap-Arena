@@ -32,9 +32,8 @@ export default function CreateContest() {
     total_rounds: 4,
     max_errors_per_submission: 6,
     rules: '1. Participants must keep core function signatures intact.\n2. Introduce non-trivial bugs.\n3. Automated tests will evaluate fixes after swap.',
-    scoring_test_cases: 60,
-    scoring_organizer_review: 20,
-    scoring_explanation: 20,
+    scoring_hidden_tests: 60,
+    scoring_shown_tests: 40,
   });
 
   const [errorMsg, setErrorMsg] = useState('');
@@ -72,9 +71,8 @@ export default function CreateContest() {
         total_rounds: parseInt(formData.total_rounds, 10),
         rules: formData.rules,
         scoring_config: {
-          test_cases: parseInt(formData.scoring_test_cases, 10),
-          organizer_review: parseInt(formData.scoring_organizer_review, 10),
-          explanation: parseInt(formData.scoring_explanation, 10),
+          hidden_tests: parseInt(formData.scoring_hidden_tests, 10) || 60,
+          shown_tests: parseInt(formData.scoring_shown_tests, 10) || 40,
         },
       };
 
@@ -457,37 +455,45 @@ export default function CreateContest() {
 
               <div>
                 <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-2">
-                  Scoring Allocation (Total = 100 Marks)
+                  Automated Scoring Allocation (Total = 100 Marks)
                 </label>
-                <div className="grid grid-cols-3 gap-3">
-                  <div className="p-3 rounded-xl bg-[#0e0e11] border border-[#27272e]">
-                    <span className="text-[11px] text-zinc-400 block mb-1">Hidden Tests (pts)</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3.5 rounded-xl bg-[#0e0e11] border border-[#27272e]">
+                    <span className="text-[11px] text-zinc-300 font-semibold block mb-1">
+                      Hidden Test Cases (pts)
+                    </span>
                     <input
                       type="number"
-                      value={formData.scoring_test_cases}
-                      onChange={(e) => setFormData({ ...formData, scoring_test_cases: e.target.value })}
-                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm font-bold font-mono"
+                      min={0}
+                      max={100}
+                      value={formData.scoring_hidden_tests}
+                      onChange={(e) => setFormData({ ...formData, scoring_hidden_tests: e.target.value })}
+                      className="w-full px-3 py-1.5 rounded-lg bg-[#0a0a0b] border border-[#27272e] text-white text-sm font-bold font-mono focus:outline-none focus:border-[#facc15]"
                     />
+                    <span className="text-[10px] text-zinc-500 block mt-1.5">
+                      Points divided automatically by number of hidden test cases.
+                    </span>
                   </div>
-                  <div className="p-3 rounded-xl bg-[#0e0e11] border border-[#27272e]">
-                    <span className="text-[11px] text-zinc-400 block mb-1">Organizer Review (pts)</span>
+                  <div className="p-3.5 rounded-xl bg-[#0e0e11] border border-[#27272e]">
+                    <span className="text-[11px] text-zinc-300 font-semibold block mb-1">
+                      Shown Outputs / Public Tests (pts)
+                    </span>
                     <input
                       type="number"
-                      value={formData.scoring_organizer_review}
-                      onChange={(e) => setFormData({ ...formData, scoring_organizer_review: e.target.value })}
-                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm font-bold font-mono"
+                      min={0}
+                      max={100}
+                      value={formData.scoring_shown_tests}
+                      onChange={(e) => setFormData({ ...formData, scoring_shown_tests: e.target.value })}
+                      className="w-full px-3 py-1.5 rounded-lg bg-[#0a0a0b] border border-[#27272e] text-white text-sm font-bold font-mono focus:outline-none focus:border-[#facc15]"
                     />
-                  </div>
-                  <div className="p-3 rounded-xl bg-[#0e0e11] border border-[#27272e]">
-                    <span className="text-[11px] text-zinc-400 block mb-1">Bug Explanation (pts)</span>
-                    <input
-                      type="number"
-                      value={formData.scoring_explanation}
-                      onChange={(e) => setFormData({ ...formData, scoring_explanation: e.target.value })}
-                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm font-bold font-mono"
-                    />
+                    <span className="text-[10px] text-zinc-500 block mt-1.5">
+                      Awarded automatically for solving shown outputs cleanly.
+                    </span>
                   </div>
                 </div>
+                <p className="text-[11px] text-[#facc15]/90 mt-2">
+                  Rounds are automatically evaluated &amp; ranked after swap by number of errors fixed, hidden test cases ({formData.scoring_hidden_tests || 0} pts), and shown outputs ({formData.scoring_shown_tests || 0} pts).
+                </p>
               </div>
 
               <div className="flex justify-between pt-4 border-t border-[#1f1f24]">
@@ -501,7 +507,7 @@ export default function CreateContest() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-8 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 disabled:opacity-50 text-white font-bold text-sm shadow-lg shadow-[#facc15]/15 flex items-center gap-2"
+                  className="px-8 py-3 rounded-xl bg-[#facc15] hover:bg-[#fde047] disabled:opacity-50 text-black font-bold text-sm shadow-lg shadow-[#facc15]/20 flex items-center gap-2 transition-all"
                 >
                   {isSubmitting ? 'Creating Competition...' : 'Create Competition'}
                   <Sparkles className="w-4 h-4" />
