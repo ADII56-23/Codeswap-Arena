@@ -18,9 +18,11 @@ import {
 } from 'lucide-react';
 
 export default function StudentDashboard() {
-  const { user } = useAuth();
+  const { user, updatePreferredLanguage } = useAuth();
   const [taskData, setTaskData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [switchingLang, setSwitchingLang] = useState(false);
+  const [langError, setLangError] = useState('');
 
   useEffect(() => {
     async function loadTask() {
@@ -37,6 +39,25 @@ export default function StudentDashboard() {
     }
     loadTask();
   }, []);
+
+  const handleLanguageChange = async (newLang) => {
+    const target = String(newLang || '').toLowerCase();
+    const current = String(taskData?.task?.language || user?.preferred_language || '').toLowerCase();
+    if (!target || target === current || switchingLang) return;
+    setSwitchingLang(true);
+    setLangError('');
+    try {
+      const res = await studentApi.changeLanguage(target);
+      if (res.success && res.data) {
+        setTaskData(res.data);
+        updatePreferredLanguage(target);
+      }
+    } catch (err) {
+      setLangError(err.message || `No challenge available for ${target.toUpperCase()}.`);
+    } finally {
+      setSwitchingLang(false);
+    }
+  };
 
   if (loading) return <Loading message="Entering student arena..." />;
 
@@ -108,6 +129,44 @@ export default function StudentDashboard() {
               {existingSubmission && (
                 <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 mt-2 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" /> You have already submitted modified code for this round.
+                </div>
+              )}
+              {!existingSubmission && !taskData?.task?.is_locked && (taskData?.allowed_languages?.length > 0 || taskData?.available_languages?.length > 0) && (
+                <div className="pt-2 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider mr-1">
+                      Language:
+                    </span>
+                    {(taskData.allowed_languages || taskData.available_languages).map((lang) => {
+                      const norm = String(lang).toLowerCase();
+                      const isSelected = String(taskData?.task?.language || user?.preferred_language || '').toLowerCase() === norm;
+                      const hasQuestion = !taskData.available_languages || taskData.available_languages.includes(norm);
+                      return (
+                        <button
+                          key={norm}
+                          type="button"
+                          disabled={!hasQuestion || switchingLang}
+                          onClick={() => handleLanguageChange(norm)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-mono uppercase font-bold border transition-all ${
+                            isSelected
+                              ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
+                              : hasQuestion
+                              ? 'bg-white border-slate-200 text-slate-700 hover:border-indigo-400'
+                              : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                          }`}
+                          title={hasQuestion ? `Load question in ${norm.toUpperCase()}` : `No question set for ${norm.toUpperCase()}`}
+                        >
+                          {norm}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {taskData?.task?.title && (
+                    <p className="text-[11px] text-indigo-800 font-medium">
+                      Assigned Question: <strong>{taskData.task.title}</strong> ({String(taskData.task.language || '').toUpperCase()})
+                    </p>
+                  )}
+                  {langError && <p className="text-[11px] text-rose-600 font-semibold">{langError}</p>}
                 </div>
               )}
             </div>

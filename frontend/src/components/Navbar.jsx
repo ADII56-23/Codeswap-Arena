@@ -22,6 +22,8 @@ export default function Navbar() {
     return '/';
   };
 
+  const displayName = user?.name || user?.full_name || user?.display_name || user?.username || user?.email || 'User';
+
   return (
     <nav className="bg-slate-900 border-b border-slate-800 text-white sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -78,9 +80,9 @@ export default function Navbar() {
                   className="flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-slate-800/80 hover:bg-slate-800 border border-slate-700/60 transition-all text-sm font-medium"
                 >
                   <div className="w-7 h-7 rounded-full bg-indigo-600/30 text-indigo-400 border border-indigo-500/30 flex items-center justify-center font-bold text-xs uppercase">
-                    {user?.name ? user.name.charAt(0) : 'U'}
+                    {displayName.charAt(0)}
                   </div>
-                  <span className="text-slate-200 max-w-[140px] truncate">{user?.name || user?.email}</span>
+                  <span className="text-slate-200 max-w-[140px] truncate">{displayName}</span>
                   <span className="text-[10px] uppercase font-semibold px-2 py-0.5 rounded-full bg-indigo-900/50 text-indigo-300 border border-indigo-700/50">
                     {user?.role}
                   </span>
@@ -92,7 +94,7 @@ export default function Navbar() {
                   <div className="absolute right-0 mt-2 w-56 rounded-xl bg-slate-800 border border-slate-700 shadow-xl py-1 text-slate-200 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
                     <div className="px-4 py-2 border-b border-slate-700/60">
                       <p className="text-xs text-slate-400">Signed in as</p>
-                      <p className="text-sm font-semibold truncate text-white">{user?.name || user?.email}</p>
+                      <p className="text-sm font-semibold truncate text-white">{displayName}</p>
                     </div>
 
                     <Link

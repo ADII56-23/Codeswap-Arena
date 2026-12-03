@@ -207,7 +207,7 @@ export default function RoundManager() {
               {/* Timer & Controls */}
               <div className="flex items-center gap-3">
                 <Timer
-                  initialSeconds={selectedRound.time_remaining_seconds || 0}
+                  initialSeconds={selectedRound.server_remaining_seconds ?? selectedRound.time_remaining_seconds ?? 0}
                   isPaused={Boolean(selectedRound.timer_paused_at)}
                   status={selectedRound.status}
                 />

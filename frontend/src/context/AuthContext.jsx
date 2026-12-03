@@ -101,6 +101,10 @@ export function AuthProvider({ children }) {
     reconnectSocket();
   };
 
+  const updatePreferredLanguage = (language) => {
+    setUser((prev) => (prev ? { ...prev, preferred_language: language, preferredLanguage: language } : prev));
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -116,6 +120,7 @@ export function AuthProvider({ children }) {
         directEnterParticipant,
         loginAdmin,
         logout,
+        updatePreferredLanguage,
       }}
     >
       {children}

@@ -5,6 +5,22 @@ import CodeEditor from '../../components/CodeEditor';
 import Loading from '../../components/Loading';
 import { Code2, Plus, Edit3, Trash2, Check, X, Shield, Eye, AlertCircle } from 'lucide-react';
 
+const LANGUAGES = [
+  { id: 'python', label: 'Python' },
+  { id: 'javascript', label: 'JavaScript' },
+  { id: 'cpp', label: 'C++' },
+  { id: 'java', label: 'Java' },
+  { id: 'c', label: 'C' },
+];
+
+const STARTER_TEMPLATES = {
+  python: `def solution():\n    pass\n\nif __name__ == '__main__':\n    pass\n`,
+  javascript: `const fs = require('fs');\n\nfunction solution(input) {\n    return '';\n}\n\nconst raw = fs.readFileSync(0, 'utf-8').trim();\nconsole.log(solution(raw));\n`,
+  cpp: `#include <iostream>\n#include <string>\nusing namespace std;\n\nint main() {\n    string s;\n    getline(cin, s);\n    cout << s << endl;\n    return 0;\n}\n`,
+  java: `import java.util.Scanner;\n\npublic class Solution {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        if (sc.hasNextLine()) {\n            String s = sc.nextLine();\n            System.out.println(s);\n        }\n        sc.close();\n    }\n}\n`,
+  c: `#include <stdio.h>\n\nint main() {\n    char buf[1024];\n    if (fgets(buf, sizeof(buf), stdin) != NULL) {\n        printf("%s", buf);\n    }\n    return 0;\n}\n`,
+};
+
 export default function CodeLibrary() {
   const { id: eventId } = useParams();
   const [challenges, setChallenges] = useState([]);
@@ -13,12 +29,14 @@ export default function CodeLibrary() {
   // Modal states
   const [modalOpen, setModalOpen] = useState(false);
   const [editingBlock, setEditingBlock] = useState(null);
+  const [codeByLanguage, setCodeByLanguage] = useState({ ...STARTER_TEMPLATES });
+  const [customEditedLangs, setCustomEditedLangs] = useState([]);
   const [formData, setFormData] = useState({
     title: '',
     description: '',
     language: 'python',
     difficulty: 'easy',
-    original_code: '',
+    original_code: STARTER_TEMPLATES.python,
     input_format: '',
     expected_output: '',
     time_limit_ms: 2000,
@@ -50,12 +68,14 @@ export default function CodeLibrary() {
 
   const openCreateModal = () => {
     setEditingBlock(null);
+    setCodeByLanguage({ ...STARTER_TEMPLATES });
+    setCustomEditedLangs([]);
     setFormData({
       title: '',
       description: '',
       language: 'python',
       difficulty: 'easy',
-      original_code: `def solution():\n    pass\n\nif __name__ == '__main__':\n    pass\n`,
+      original_code: STARTER_TEMPLATES.python,
       input_format: '',
       expected_output: '',
       time_limit_ms: 2000,
@@ -75,10 +95,16 @@ export default function CodeLibrary() {
       if (res.success && res.data) {
         setEditingBlock(block);
         const { codeBlock, testCases = [] } = res.data;
+        const lang = (codeBlock.language || 'python').toLowerCase();
+        setCodeByLanguage({
+          ...STARTER_TEMPLATES,
+          [lang]: codeBlock.original_code,
+        });
+        setCustomEditedLangs([lang]);
         setFormData({
           title: codeBlock.title,
           description: codeBlock.description,
-          language: codeBlock.language,
+          language: lang,
           difficulty: codeBlock.difficulty,
           original_code: codeBlock.original_code,
           input_format: codeBlock.input_format || '',
@@ -92,6 +118,35 @@ export default function CodeLibrary() {
       }
     } catch (err) {
       alert(err.message || 'Failed to load challenge details.');
+    }
+  };
+
+  const handleLanguageSwitch = (newLang) => {
+    const prevLang = formData.language;
+    if (newLang === prevLang) return;
+
+    const updatedMap = {
+      ...codeByLanguage,
+      [prevLang]: formData.original_code,
+    };
+    setCodeByLanguage(updatedMap);
+
+    const nextCode = updatedMap[newLang] !== undefined ? updatedMap[newLang] : (STARTER_TEMPLATES[newLang] || '');
+    setFormData((prev) => ({
+      ...prev,
+      language: newLang,
+      original_code: nextCode,
+    }));
+  };
+
+  const handleCodeChange = (code) => {
+    const lang = formData.language;
+    setCodeByLanguage((prev) => ({ ...prev, [lang]: code }));
+    setFormData((prev) => ({ ...prev, original_code: code }));
+
+    const isDefaultTemplate = (code || '').trim() === (STARTER_TEMPLATES[lang] || '').trim();
+    if (!isDefaultTemplate && (code || '').trim().length > 0) {
+      setCustomEditedLangs((prev) => (prev.includes(lang) ? prev : [...prev, lang]));
     }
   };
 
@@ -124,7 +179,19 @@ export default function CodeLibrary() {
       if (editingBlock) {
         await codeBlockApi.updateCodeBlock(editingBlock.id, { ...formData, event_id: eventId });
       } else {
-        await codeBlockApi.createCodeBlock({ ...formData, event_id: eventId });
+        const latestMap = { ...codeByLanguage, [formData.language]: formData.original_code };
+        const langsToSave = customEditedLangs.length > 0 ? customEditedLangs : [formData.language];
+        const variants = langsToSave
+          .map((lang) => ({ language: lang, original_code: latestMap[lang] }))
+          .filter((v) => v.original_code && v.original_code.trim());
+
+        await codeBlockApi.createCodeBlock({
+          ...formData,
+          language: variants[0]?.language || formData.language,
+          original_code: variants[0]?.original_code || formData.original_code,
+          variants: variants.length > 1 ? variants : undefined,
+          event_id: eventId,
+        });
       }
       setModalOpen(false);
       fetchChallenges();
@@ -287,14 +354,12 @@ export default function CodeLibrary() {
                   </label>
                   <select
                     value={formData.language}
-                    onChange={(e) => setFormData({ ...formData, language: e.target.value })}
+                    onChange={(e) => handleLanguageSwitch(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono uppercase focus:outline-none focus:border-indigo-600"
                   >
-                    <option value="python">Python</option>
-                    <option value="javascript">JavaScript</option>
-                    <option value="cpp">C++</option>
-                    <option value="java">Java</option>
-                    <option value="c">C</option>
+                    {LANGUAGES.map((l) => (
+                      <option key={l.id} value={l.id}>{l.label}</option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -315,17 +380,44 @@ export default function CodeLibrary() {
 
               {/* Monaco Editor for Original Code */}
               <div>
-                <div className="flex items-center justify-between mb-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
                     Original Source Code (~40 Lines Recommended) *
                   </label>
-                  <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                    {(formData.original_code || '').split('\n').length} lines
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {!editingBlock && (
+                      <div className="flex items-center gap-1">
+                        {LANGUAGES.map((l) => {
+                          const isCurrent = formData.language === l.id;
+                          const hasCustom = customEditedLangs.includes(l.id);
+                          return (
+                            <button
+                              type="button"
+                              key={l.id}
+                              onClick={() => handleLanguageSwitch(l.id)}
+                              className={`px-2 py-0.5 rounded-lg text-[10px] font-mono uppercase font-bold border transition-all ${
+                                isCurrent
+                                  ? 'bg-indigo-600 text-white border-indigo-600'
+                                  : hasCustom
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                                  : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
+                              }`}
+                              title={hasCustom ? `${l.label} code added` : `Switch editor to ${l.label}`}
+                            >
+                              {l.label}{hasCustom ? ' ✓' : ''}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                      {(formData.original_code || '').split('\n').length} lines
+                    </span>
+                  </div>
                 </div>
                 <CodeEditor
                   value={formData.original_code}
-                  onChange={(code) => setFormData({ ...formData, original_code: code })}
+                  onChange={handleCodeChange}
                   language={formData.language}
                   height="260px"
                   title="Original Solution"

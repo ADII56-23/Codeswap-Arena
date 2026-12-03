@@ -12,15 +12,29 @@ async function getMyTask(req, res) {
     const participantId = req.user.id;
     const eventId = req.user.eventId;
 
-    // 0. Check participant elimination status
+    // 0. Check participant elimination status & contest language settings
     const pRes = await db.query(
-      `SELECT p.id, p.display_name, p.preferred_language, p.is_eliminated, p.eliminated_round, e.max_errors_per_submission
+      `SELECT p.id, p.display_name, p.preferred_language, p.is_eliminated, p.eliminated_round, e.max_errors_per_submission, e.allowed_languages
        FROM participants p
        JOIN events e ON p.event_id = e.id
        WHERE p.id = $1`,
       [participantId]
     );
     const participantMeta = pRes.rows[0] || {};
+    const allowedLanguages = Array.isArray(participantMeta.allowed_languages) && participantMeta.allowed_languages.length > 0
+      ? participantMeta.allowed_languages.map((l) => String(l).toLowerCase())
+      : ['python', 'javascript', 'cpp', 'java', 'c'];
+
+    // Discover which languages actually have organizer-configured code blocks in this contest
+    const langBlocksRes = await db.query(
+      `SELECT DISTINCT LOWER(language) as language FROM code_blocks WHERE event_id = $1`,
+      [eventId]
+    );
+    const configuredLangSet = new Set(langBlocksRes.rows.map((r) => r.language));
+    const availableLanguages = allowedLanguages.filter((l) => configuredLangSet.has(l));
+    for (const l of configuredLangSet) {
+      if (!availableLanguages.includes(l)) availableLanguages.push(l);
+    }
 
     // 1. Get active round for this contest (or latest completed if all done)
     let roundRes = await db.query(
@@ -58,7 +72,7 @@ async function getMyTask(req, res) {
     // Phase A: Preparation or Bug Introduction
     if (round.status === 'preparation' || round.status === 'bug_introduction') {
       const assignRes = await db.query(
-        `SELECT ca.*, cb.title, cb.description, cb.language, cb.difficulty, cb.original_code, cb.input_format, cb.expected_output, cb.time_limit_ms
+        `SELECT ca.*, cb.title, cb.description, cb.language, cb.difficulty, cb.original_code, cb.input_format, cb.expected_output, cb.time_limit_ms, cb.problem_group_id
          FROM code_assignments ca
          JOIN code_blocks cb ON ca.code_block_id = cb.id
          WHERE ca.round_id = $1 AND ca.participant_id = $2`,
@@ -69,6 +83,9 @@ async function getMyTask(req, res) {
         return success(res, {
           phase: 'unassigned',
           round,
+          participantMeta,
+          allowed_languages: allowedLanguages,
+          available_languages: availableLanguages,
           message: 'Organizer has not assigned a code challenge to you yet.'
         });
       }
@@ -95,9 +112,13 @@ async function getMyTask(req, res) {
           server_remaining_seconds: serverRemainingSeconds
         },
         participantMeta,
+        allowed_languages: allowedLanguages,
+        available_languages: availableLanguages,
         task: {
           assignment_id: assignment.id,
           code_block_id: assignment.code_block_id,
+          problem_group_id: assignment.problem_group_id || null,
+          is_locked: Boolean(assignment.is_locked),
           title: assignment.title,
           description: assignment.description,
           language: assignment.language,
@@ -414,8 +435,133 @@ async function getMyResults(req, res) {
   }
 }
 
+// POST /api/student/change-language (Switch participant preferred language & load organizer's question for that language)
+async function changeParticipantLanguage(req, res) {
+  try {
+    const participantId = req.user.id;
+    const eventId = req.user.eventId;
+    const targetLang = String(req.body?.language || '').trim().toLowerCase();
+
+    if (!targetLang) {
+      return error(res, 'Programming language is required.', 400);
+    }
+
+    const pRes = await db.query(
+      `SELECT p.id, p.is_eliminated, e.allowed_languages
+       FROM participants p
+       JOIN events e ON p.event_id = e.id
+       WHERE p.id = $1 AND p.event_id = $2`,
+      [participantId, eventId]
+    );
+    if (pRes.rows.length === 0) return error(res, 'Participant not found.', 404);
+    const participant = pRes.rows[0];
+    if (participant.is_eliminated) {
+      return error(res, 'Eliminated participants cannot switch languages.', 403);
+    }
+
+    const allowedLangs = Array.isArray(participant.allowed_languages) && participant.allowed_languages.length > 0
+      ? participant.allowed_languages.map((l) => String(l).toLowerCase())
+      : ['python', 'javascript', 'cpp', 'java', 'c'];
+
+    if (!allowedLangs.includes(targetLang)) {
+      return error(res, `Language '${targetLang}' is not enabled for this contest.`, 400);
+    }
+
+    const roundRes = await db.query(
+      `SELECT * FROM rounds WHERE event_id = $1 AND status != 'completed' ORDER BY round_number ASC LIMIT 1`,
+      [eventId]
+    );
+    if (roundRes.rows.length === 0) {
+      return error(res, 'No active round found.', 400);
+    }
+    const round = roundRes.rows[0];
+
+    if (round.status !== 'preparation' && round.status !== 'bug_introduction') {
+      return error(res, `Cannot switch language while round is in '${round.status}' stage.`, 400);
+    }
+
+    // Prevent switching after submitting modified code
+    const existingSub = await db.query(
+      `SELECT id FROM modification_submissions WHERE round_id = $1 AND participant_id = $2`,
+      [round.id, participantId]
+    );
+    if (existingSub.rows.length > 0) {
+      return error(res, 'You have already submitted your modified code for this round.', 400);
+    }
+
+    // Inspect current assignment (if any) for problem_group_id / lock check
+    const curAssignRes = await db.query(
+      `SELECT ca.id, ca.is_locked, cb.problem_group_id, cb.title
+       FROM code_assignments ca
+       JOIN code_blocks cb ON ca.code_block_id = cb.id
+       WHERE ca.round_id = $1 AND ca.participant_id = $2`,
+      [round.id, participantId]
+    );
+    const curAssign = curAssignRes.rows[0] || null;
+    if (curAssign?.is_locked) {
+      return error(res, 'Your challenge assignment has been locked by the organizer.', 403);
+    }
+
+    // Find matching organizer code_block for targetLang:
+    // 1. Same problem_group_id
+    let targetBlock = null;
+    if (curAssign?.problem_group_id) {
+      const groupRes = await db.query(
+        `SELECT * FROM code_blocks WHERE event_id = $1 AND problem_group_id = $2 AND LOWER(language) = $3 LIMIT 1`,
+        [eventId, curAssign.problem_group_id, targetLang]
+      );
+      targetBlock = groupRes.rows[0] || null;
+    }
+
+    // 2. Same title (or stripped language prefix)
+    if (!targetBlock && curAssign?.title) {
+      const baseTitle = curAssign.title.replace(/^(python|javascript|js|c\+\+|cpp|java|c)\s*:\s*/i, '').trim().toLowerCase();
+      const candRes = await db.query(
+        `SELECT * FROM code_blocks WHERE event_id = $1 AND LOWER(language) = $2 ORDER BY created_at ASC`,
+        [eventId, targetLang]
+      );
+      targetBlock = candRes.rows.find((b) => {
+        const bBase = b.title.replace(/^(python|javascript|js|c\+\+|cpp|java|c)\s*:\s*/i, '').trim().toLowerCase();
+        return bBase === baseTitle;
+      }) || candRes.rows[0] || null;
+    }
+
+    // 3. Any challenge in this contest matching targetLang
+    if (!targetBlock) {
+      const anyRes = await db.query(
+        `SELECT * FROM code_blocks WHERE event_id = $1 AND LOWER(language) = $2 ORDER BY created_at ASC LIMIT 1`,
+        [eventId, targetLang]
+      );
+      targetBlock = anyRes.rows[0] || null;
+    }
+
+    if (!targetBlock) {
+      return error(res, `No question has been configured by the organizer for ${targetLang.toUpperCase()} yet.`, 404);
+    }
+
+    await db.query(
+      `UPDATE participants SET preferred_language = $1 WHERE id = $2`,
+      [targetLang, participantId]
+    );
+
+    await db.query(
+      `INSERT INTO code_assignments (id, round_id, participant_id, code_block_id)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (round_id, participant_id)
+       DO UPDATE SET code_block_id = EXCLUDED.code_block_id, assigned_at = CURRENT_TIMESTAMP`,
+      [uuidv4(), round.id, participantId, targetBlock.id]
+    );
+
+    return getMyTask(req, res);
+  } catch (err) {
+    console.error('[Change Participant Language Error]:', err);
+    return error(res, 'Failed to change programming language.', 500, err.message);
+  }
+}
+
 module.exports = {
   getMyTask,
+  changeParticipantLanguage,
   submitModifiedCode,
   submitDebuggingSolution,
   getMyResults

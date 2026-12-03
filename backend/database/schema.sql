@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS code_blocks (
     id UUID PRIMARY KEY,
     event_id UUID REFERENCES events(id) ON DELETE CASCADE,
     organizer_id UUID NOT NULL REFERENCES organizers(id) ON DELETE CASCADE,
+    problem_group_id UUID,
     title VARCHAR(255) NOT NULL,
     description TEXT NOT NULL,
     language VARCHAR(50) NOT NULL CHECK (language IN ('c', 'cpp', 'java', 'python', 'javascript')),
@@ -288,3 +289,4 @@ ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS total_inserted_errors INT DEFAU
 ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS is_fully_fixed BOOLEAN DEFAULT FALSE;
 ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS time_taken_seconds INT DEFAULT 0;
 ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS is_qualified BOOLEAN DEFAULT FALSE;
+ALTER TABLE code_blocks ADD COLUMN IF NOT EXISTS problem_group_id UUID;

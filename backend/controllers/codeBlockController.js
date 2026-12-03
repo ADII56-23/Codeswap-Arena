@@ -63,9 +63,19 @@ async function getCodeBlockById(req, res) {
       );
     }
 
+    let variants = [];
+    if (codeBlock.problem_group_id) {
+      const varRes = await db.query(
+        `SELECT id, language, original_code FROM code_blocks WHERE problem_group_id = $1 ORDER BY created_at ASC`,
+        [codeBlock.problem_group_id]
+      );
+      variants = varRes.rows;
+    }
+
     return success(res, {
       codeBlock,
-      testCases: testRes.rows
+      testCases: testRes.rows,
+      variants
     });
   } catch (err) {
     console.error('[Get Code Block Details Error]:', err);
@@ -73,16 +83,18 @@ async function getCodeBlockById(req, res) {
   }
 }
 
-// POST /api/code-blocks (Create Challenge with Test Cases)
+// POST /api/code-blocks (Create Challenge with Test Cases, optionally across multiple languages)
 async function createCodeBlock(req, res) {
   try {
     const {
       event_id,
+      problem_group_id,
       title,
       description,
       language,
       difficulty = 'easy',
       original_code,
+      variants,
       input_format,
       expected_output,
       time_limit_ms = 2000,
@@ -91,44 +103,68 @@ async function createCodeBlock(req, res) {
       test_cases = []
     } = req.body;
 
-    if (!title || !description || !language || !original_code) {
+    const normalizedVariants = Array.isArray(variants) && variants.length > 0
+      ? variants.filter((v) => v && v.language && v.original_code && String(v.original_code).trim())
+      : (language && original_code ? [{ language, original_code }] : []);
+
+    if (!title || !description || normalizedVariants.length === 0) {
       return error(res, 'Title, description, language, and original source code are required.', 400);
     }
 
-    const blockId = uuidv4();
-    await db.query(
-      `INSERT INTO code_blocks (id, event_id, organizer_id, title, description, language, difficulty, original_code, input_format, expected_output, time_limit_ms, memory_limit_kb, marks)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-      [
-        blockId,
-        event_id || null,
-        req.user.id,
-        title.trim(),
-        description.trim(),
-        language.toLowerCase(),
-        difficulty.toLowerCase(),
-        original_code,
-        input_format || null,
-        expected_output || null,
-        parseInt(time_limit_ms, 10) || 2000,
-        parseInt(memory_limit_kb, 10) || 128000,
-        parseInt(marks, 10) || 100
-      ]
-    );
+    const groupId = problem_group_id || (normalizedVariants.length > 1 ? uuidv4() : null);
+    const createdIds = [];
 
-    // Insert test cases
-    if (Array.isArray(test_cases)) {
-      for (const tc of test_cases) {
-        if (!tc.input_data || !tc.expected_output) continue;
-        await db.query(
-          `INSERT INTO test_cases (id, code_block_id, is_hidden, input_data, expected_output, marks)
-           VALUES ($1, $2, $3, $4, $5, $6)`,
-          [uuidv4(), blockId, Boolean(tc.is_hidden), tc.input_data, tc.expected_output, parseInt(tc.marks, 10) || 10]
-        );
+    for (const variant of normalizedVariants) {
+      const blockId = uuidv4();
+      createdIds.push(blockId);
+
+      await db.query(
+        `INSERT INTO code_blocks (id, event_id, organizer_id, problem_group_id, title, description, language, difficulty, original_code, input_format, expected_output, time_limit_ms, memory_limit_kb, marks)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+        [
+          blockId,
+          event_id || null,
+          req.user.id,
+          groupId,
+          title.trim(),
+          description.trim(),
+          String(variant.language).toLowerCase(),
+          difficulty.toLowerCase(),
+          variant.original_code,
+          input_format || null,
+          expected_output || null,
+          parseInt(time_limit_ms, 10) || 2000,
+          parseInt(memory_limit_kb, 10) || 128000,
+          parseInt(marks, 10) || 100
+        ]
+      );
+
+      if (Array.isArray(test_cases)) {
+        for (const tc of test_cases) {
+          if (!tc.input_data || !tc.expected_output) continue;
+          await db.query(
+            `INSERT INTO test_cases (id, code_block_id, is_hidden, input_data, expected_output, marks)
+             VALUES ($1, $2, $3, $4, $5, $6)`,
+            [uuidv4(), blockId, Boolean(tc.is_hidden), tc.input_data, tc.expected_output, parseInt(tc.marks, 10) || 10]
+          );
+        }
       }
     }
 
-    return success(res, { id: blockId, title, language }, 'Challenge created successfully.', 201);
+    return success(
+      res,
+      {
+        id: createdIds[0],
+        createdIds,
+        problem_group_id: groupId,
+        title,
+        language: normalizedVariants[0].language
+      },
+      createdIds.length > 1
+        ? `Challenge created across ${createdIds.length} languages successfully.`
+        : 'Challenge created successfully.',
+      201
+    );
   } catch (err) {
     console.error('[Create Code Block Error]:', err);
     return error(res, 'Failed to create code challenge.', 500, err.message);

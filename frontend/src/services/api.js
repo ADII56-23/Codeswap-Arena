@@ -106,6 +106,7 @@ export const swapApi = {
 
 export const studentApi = {
   getMyTask: () => api.get('/student/my-task'),
+  changeLanguage: (language) => api.post('/student/change-language', { language }),
   submitModifiedCode: (data) => api.post('/submissions/modify', data),
   submitDebuggingSolution: (data) => api.post('/submissions/debug', data),
   getMyResults: () => api.get('/student/my-results'),

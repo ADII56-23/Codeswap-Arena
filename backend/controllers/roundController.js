@@ -15,6 +15,20 @@ const VALID_TRANSITIONS = {
   completed: []
 };
 
+function computeServerRemainingSeconds(round, now = new Date()) {
+  let serverRemainingSeconds = round.time_remaining_seconds || 0;
+  if (round.status === 'bug_introduction' && round.bug_intro_start_time && !round.timer_paused_at) {
+    const elapsed = Math.floor((now - new Date(round.bug_intro_start_time)) / 1000);
+    const totalSeconds = (round.bug_intro_duration_minutes || 20) * 60;
+    serverRemainingSeconds = Math.max(0, totalSeconds - elapsed);
+  } else if (round.status === 'debugging' && round.debug_start_time && !round.timer_paused_at) {
+    const elapsed = Math.floor((now - new Date(round.debug_start_time)) / 1000);
+    const totalSeconds = (round.debug_duration_minutes || 30) * 60;
+    serverRemainingSeconds = Math.max(0, totalSeconds - elapsed);
+  }
+  return serverRemainingSeconds;
+}
+
 // GET /api/events/:id/rounds
 async function getRoundsByEvent(req, res) {
   try {
@@ -31,7 +45,13 @@ async function getRoundsByEvent(req, res) {
       [id]
     );
 
-    return success(res, { rounds: result.rows });
+    const now = new Date();
+    const rounds = result.rows.map((round) => ({
+      ...round,
+      server_remaining_seconds: computeServerRemainingSeconds(round, now)
+    }));
+
+    return success(res, { rounds });
   } catch (err) {
     console.error('[Get Rounds Error]:', err);
     return error(res, 'Failed to fetch rounds.', 500, err.message);
@@ -203,19 +223,8 @@ async function getRoundById(req, res) {
 
     const round = roundRes.rows[0];
 
-    // Calculate dynamic server-authoritative remaining time
-    let serverRemainingSeconds = round.time_remaining_seconds;
     const now = new Date();
-
-    if (round.status === 'bug_introduction' && round.bug_intro_start_time && !round.timer_paused_at) {
-      const elapsed = Math.floor((now - new Date(round.bug_intro_start_time)) / 1000);
-      const totalSeconds = (round.bug_intro_duration_minutes || 20) * 60;
-      serverRemainingSeconds = Math.max(0, totalSeconds - elapsed);
-    } else if (round.status === 'debugging' && round.debug_start_time && !round.timer_paused_at) {
-      const elapsed = Math.floor((now - new Date(round.debug_start_time)) / 1000);
-      const totalSeconds = (round.debug_duration_minutes || 30) * 60;
-      serverRemainingSeconds = Math.max(0, totalSeconds - elapsed);
-    }
+    const serverRemainingSeconds = computeServerRemainingSeconds(round, now);
 
     return success(res, {
       round: {

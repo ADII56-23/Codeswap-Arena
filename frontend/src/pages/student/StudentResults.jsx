@@ -13,10 +13,11 @@ export default function StudentResults() {
 
   useEffect(() => {
     async function loadResults() {
+      const eventId = user?.eventId || user?.event_id;
       try {
         const [resResults, resLb] = await Promise.all([
           studentApi.getMyResults(),
-          user?.eventId ? leaderboardApi.getEventLeaderboard(user.eventId) : Promise.resolve({ success: false }),
+          eventId ? leaderboardApi.getEventLeaderboard(eventId) : Promise.resolve({ success: false }),
         ]);
 
         if (resResults.success && resResults.data) {
@@ -50,7 +51,7 @@ export default function StudentResults() {
             Performance & Standings
           </h1>
           <p className="text-xs text-slate-300 mt-1">
-            Participant: <span className="font-semibold text-white">{user?.name} ({user?.participantCode})</span>
+            Participant: <span className="font-semibold text-white">{user?.display_name || user?.name} ({user?.participant_code || user?.participantCode})</span>
           </p>
         </div>
 

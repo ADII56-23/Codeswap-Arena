@@ -27,7 +27,18 @@ let movementScore = 0;
 let mpCamera = null;
 let bodyTrackingReady = false;
 
+function stopCameraStream() {
+    const stream = camera?.srcObject;
+    if (stream && typeof stream.getTracks === "function") {
+        stream.getTracks().forEach((track) => track.stop());
+    }
+    if (camera) camera.srcObject = null;
+}
+
 async function initCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error("Camera and microphone access is not supported in this browser.");
+    }
     const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
     camera.srcObject = stream;
     return stream;
@@ -123,6 +134,7 @@ function onFaceResults(results) {
     const rightEyeCorner = lm[362];
     const leftEyeCorner = lm[263];
     const rightIris = lm[473];
+    if (!leftCorner || !rightCorner || !leftIris || !rightEyeCorner || !leftEyeCorner || !rightIris) return;
 
     const leftCenterX = (leftCorner.x + rightCorner.x) / 2;
     const rightCenterX = (rightEyeCorner.x + leftEyeCorner.x) / 2;
@@ -146,6 +158,7 @@ function onPoseResults(results) {
     const leftHip = lm[23];
     const rightHip = lm[24];
     const nose = lm[0];
+    if (!leftShoulder || !rightShoulder || !leftHip || !rightHip || !nose) return;
 
     const shoulderCenterX = (leftShoulder.x + rightShoulder.x) / 2;
     const hipCenterX = (leftHip.x + rightHip.x) / 2;
@@ -307,7 +320,11 @@ function startSpeech() {
         }
     };
 
-    recognition.start();
+    try {
+        recognition.start();
+    } catch (err) {
+        statusEl.textContent = "Could not start microphone recognition.";
+    }
 }
 
 function stopSpeech() {
@@ -318,6 +335,8 @@ function stopSpeech() {
 startBtn.addEventListener("click", async () => {
     if (running) return;
     running = true;
+    startBtn.disabled = true;
+    stopBtn.disabled = false;
     startTime = Date.now();
     timerEl.textContent = "00:00";
     transcriptEl.textContent = "";
@@ -325,13 +344,20 @@ startBtn.addEventListener("click", async () => {
     fillerCount = 0;
     sessionGoalEl.textContent = "Start speaking to get guidance";
     updateMetrics();
-    await initCamera();
-    await initBodyTracking();
-    startSpeech();
-    updateTimer();
-    statusEl.textContent = "Live session started.";
-    startBtn.disabled = true;
-    stopBtn.disabled = false;
+    try {
+        await initCamera();
+        await initBodyTracking();
+        startSpeech();
+        updateTimer();
+        statusEl.textContent = "Live session started.";
+    } catch (err) {
+        running = false;
+        stopSpeech();
+        stopCameraStream();
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        statusEl.textContent = err?.message || "Failed to access camera/microphone.";
+    }
 });
 
 stopBtn.addEventListener("click", () => {
@@ -340,6 +366,7 @@ stopBtn.addEventListener("click", () => {
     statusEl.textContent = "Session ended.";
     sessionGoalEl.textContent = "Session stopped";
     if (mpCamera) mpCamera.stop();
+    stopCameraStream();
     startBtn.disabled = false;
     stopBtn.disabled = true;
 });

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import { studentApi, executionApi } from '../../services/api';
 import { analyzeModifications } from '../../utils/codeDiff';
 import CodeEditor from '../../components/CodeEditor';
@@ -32,8 +33,10 @@ export default function BugIntroWorkspace() {
   // Submit states
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [switchingLang, setSwitchingLang] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
+  const { updatePreferredLanguage } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -126,6 +129,36 @@ export default function BugIntroWorkspace() {
     }
   };
 
+  const handleLanguageChange = async (newLanguage) => {
+    const target = String(newLanguage || '').toLowerCase();
+    const current = String(taskData?.task?.language || '').toLowerCase();
+    if (!target || target === current || submitted || switchingLang) return;
+
+    if (
+      taskData?.task?.original_code &&
+      code !== taskData.task.original_code &&
+      !window.confirm(`Switch language to ${target.toUpperCase()}? Your unsaved edits in ${current.toUpperCase()} will be replaced with the ${target.toUpperCase()} question.`)
+    ) {
+      return;
+    }
+
+    setSwitchingLang(true);
+    setErrorMsg('');
+    try {
+      const res = await studentApi.changeLanguage(target);
+      if (res.success && res.data) {
+        setTaskData(res.data);
+        setCode(res.data.task?.original_code || '');
+        setExecResult(null);
+        updatePreferredLanguage(target);
+      }
+    } catch (err) {
+      setErrorMsg(err.message || `Failed to switch to ${target.toUpperCase()}.`);
+    } finally {
+      setSwitchingLang(false);
+    }
+  };
+
   if (loading) return <Loading message="Loading code workspace..." />;
   if (!taskData?.task) {
     return (
@@ -154,10 +187,34 @@ export default function BugIntroWorkspace() {
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-mono font-bold uppercase px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">
                 {task.language}
               </span>
+              {!submitted && !task.is_locked && (taskData.allowed_languages?.length > 0 || taskData.available_languages?.length > 0) && (
+                <div className="flex items-center gap-1.5">
+                  <label htmlFor="workspace-lang-select" className="text-[11px] font-semibold text-slate-500">
+                    Language:
+                  </label>
+                  <select
+                    id="workspace-lang-select"
+                    value={String(task.language || '').toLowerCase()}
+                    onChange={(e) => handleLanguageChange(e.target.value)}
+                    disabled={switchingLang}
+                    className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-mono uppercase font-bold text-slate-700 focus:outline-none focus:border-indigo-600 disabled:opacity-50"
+                  >
+                    {(taskData.allowed_languages || taskData.available_languages || [task.language]).map((lang) => {
+                      const norm = String(lang).toLowerCase();
+                      const hasQuestion = !taskData.available_languages || taskData.available_languages.includes(norm);
+                      return (
+                        <option key={norm} value={norm} disabled={!hasQuestion}>
+                          {norm.toUpperCase()}{!hasQuestion ? ' (No question set)' : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              )}
               <span className="text-xs font-bold text-slate-400">• Round {round?.round_number} Stage 1</span>
             </div>
             <h1 className="text-lg font-bold text-slate-900 mt-0.5">{task.title}</h1>

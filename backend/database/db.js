@@ -42,6 +42,11 @@ async function initDb() {
     isPGlite = true;
     console.log(`[Database] Embedded PostgreSQL (PGlite) ready at ${dataDir}`);
   }
+
+  // Ensure forward-compatible columns exist on pre-existing databases
+  try {
+    await exec(`ALTER TABLE code_blocks ADD COLUMN IF NOT EXISTS problem_group_id UUID;`);
+  } catch (_) {}
 }
 
 // Execute multi-statement SQL scripts (DDL / migrations)

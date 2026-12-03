@@ -1,18 +1,32 @@
-import assemblyai as aai
+try:
+    import assemblyai as aai
+except ImportError:
+    aai = None
+
 from fastapi import FastAPI, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from typing import List, Optional
-from ultralytics import YOLO
-from textblob import TextBlob
+
+try:
+    from ultralytics import YOLO
+except ImportError:
+    YOLO = None
+
+try:
+    from textblob import TextBlob
+except ImportError:
+    TextBlob = None
 import base64
-import cv2
-import numpy as np
+import datetime
+import json
 import os
 import random
-import json
+import re
+import uuid
+import cv2
+import numpy as np
 
 app = FastAPI()
 
@@ -25,33 +39,50 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Serves static files (HTML, CSS, JS) from the current directory
-app.mount("/static", StaticFiles(directory="."), name="static")
-
+# Serve explicit frontend assets safely (avoid exposing backend/.env via directory mount)
 @app.get("/")
 async def read_root():
-    return FileResponse('index.html')
+    return FileResponse("index.html")
 
 @app.get("/index.html")
 async def read_index():
-    return FileResponse('index.html')
+    return FileResponse("index.html")
 
 @app.get("/live.html")
 async def read_live():
-    return FileResponse('live.html')
+    return FileResponse("live.html")
 
 @app.get("/ra.html")
 async def read_ra():
-    return FileResponse('ra.html')
+    return FileResponse("ra.html")
+
+@app.get("/style.css")
+async def read_style():
+    return FileResponse("style.css", media_type="text/css")
+
+@app.get("/theme.js")
+async def read_theme_js():
+    return FileResponse("theme.js", media_type="application/javascript")
+
+@app.get("/node.js")
+async def read_node_js():
+    return FileResponse("node.js", media_type="application/javascript")
+
+@app.get("/live.js")
+async def read_live_js():
+    return FileResponse("live.js", media_type="application/javascript")
 
 # Replace with your actual API key from assemblyai.com
-aai.settings.api_key = os.getenv("ASSEMBLYAI_API_KEY", "YOUR_ASSEMBLYAI_API_KEY")
+if aai is not None:
+    aai.settings.api_key = os.getenv("ASSEMBLYAI_API_KEY", "YOUR_ASSEMBLYAI_API_KEY")
 
 yolo_model = None
 
 def get_yolo_model():
     global yolo_model
     if yolo_model is None:
+        if YOLO is None:
+            raise RuntimeError("ultralytics package is not installed. Run: pip install ultralytics")
         yolo_model = YOLO("yolov8s.pt")
     return yolo_model
 
@@ -76,9 +107,13 @@ def get_mock_analysis(text_content=""):
 
 def analyze_delivery(transcript):
     """Extracts actionable metrics from the transcript."""
+    text = getattr(transcript, "text", None) or ""
+    if not text.strip():
+        raise ValueError("Empty transcript returned")
+
     # Calculating Filler Words
-    fillers = ["um", "uh", "like", "so", "actually"]
-    words = transcript.text.lower().split()
+    fillers = {"um", "uh", "like", "so", "actually"}
+    words = re.findall(r"[a-zA-Z']+", text.lower())
     found_fillers = [w for w in words if w in fillers]
     
     # Simple WPM calculation (Assumes audio duration is available)
@@ -87,7 +122,7 @@ def analyze_delivery(transcript):
     
     tone_modulation, confidence_level = score_tone_confidence(words, wpm, len(found_fillers))
     return {
-        "text": transcript.text,
+        "text": text,
         "wpm": round(wpm, 2),
         "filler_count": len(found_fillers),
         "filler_list": list(set(found_fillers)),
@@ -98,14 +133,15 @@ def analyze_delivery(transcript):
 
 @app.post("/analyze-interview")
 async def upload_video(file: UploadFile = File(...)):
-    # 1. Save the uploaded video locally
-    file_path = f"temp_{file.filename}"
+    # 1. Save the uploaded video locally with a sanitized filename
+    safe_name = os.path.basename(file.filename or "upload.bin")
+    file_path = f"temp_{uuid.uuid4().hex}_{safe_name}"
     with open(file_path, "wb") as f:
         f.write(await file.read())
 
     try:
-        if "YOUR_ASSEMBLYAI_API_KEY" in aai.settings.api_key:
-            raise ValueError("Missing API Key")
+        if aai is None or "YOUR_ASSEMBLYAI_API_KEY" in aai.settings.api_key:
+            raise ValueError("AssemblyAI unavailable or missing API Key")
 
         # 2. Transcribe with Sentiment and Filler word detection
         config = aai.TranscriptionConfig(
@@ -154,16 +190,41 @@ class DetectPeopleRequest(BaseModel):
 @app.post("/analyze-live")
 async def analyze_live(payload: LiveAnalyzeRequest):
     """Lightweight live analysis from browser transcript."""
-    words = payload.text.lower().split()
-    fillers = ["um", "uh", "like", "so", "actually"]
+    clean_text = (payload.text or "").strip()
+    if not clean_text:
+        return {
+            "status": "Success",
+            "data": {
+                "text": "",
+                "wpm": 0.0,
+                "filler_count": 0,
+                "filler_list": [],
+                "sentiment": "Neutral",
+                "Tone": 50.0,
+                "Confidence Level": 50.0,
+                "improvement_tips": ["Start speaking to receive live coaching tips."]
+            },
+            "coach_advice": "Waiting for speech input."
+        }
+
+    words = re.findall(r"[a-zA-Z']+", clean_text.lower())
+    fillers = {"um", "uh", "like", "so", "actually"}
     found_fillers = [w for w in words if w in fillers]
     duration_minutes = max(payload.duration_seconds / 60, 0.01)
     wpm = len(words) / duration_minutes
 
-    # Sentiment Analysis with TextBlob
-    blob = TextBlob(payload.text)
-    sentiment_polarity = blob.sentiment.polarity  # -1.0 to 1.0
-    sentiment_subjectivity = blob.sentiment.subjectivity # 0.0 to 1.0
+    # Sentiment Analysis with TextBlob (with lightweight fallback if TextBlob isn't installed)
+    if TextBlob is not None:
+        blob = TextBlob(clean_text)
+        sentiment_polarity = blob.sentiment.polarity  # -1.0 to 1.0
+        sentiment_subjectivity = blob.sentiment.subjectivity # 0.0 to 1.0
+    else:
+        pos_words = {"good", "great", "excellent", "confident", "proud", "improved", "solved", "built", "success", "positive", "love", "happy"}
+        neg_words = {"bad", "hard", "failed", "struggle", "difficult", "problem", "issue", "worried", "nervous", "weak", "sorry"}
+        pos_hits = sum(1 for w in words if w in pos_words)
+        neg_hits = sum(1 for w in words if w in neg_words)
+        sentiment_polarity = clamp((pos_hits - neg_hits) / max(len(words), 1) * 3.0, -1.0, 1.0)
+        sentiment_subjectivity = 0.5
 
     # Map sentiment to "Tone" score (0-100)
     # Neutral (0) -> 50, Positive (1) -> 100, Negative (-1) -> 0
@@ -182,14 +243,14 @@ async def analyze_live(payload: LiveAnalyzeRequest):
         sentiment_label = "Neutral"
 
     stats = {
-        "text": payload.text,
+        "text": clean_text,
         "wpm": round(wpm, 2),
         "filler_count": len(found_fillers),
         "filler_list": list(set(found_fillers)),
         "sentiment": sentiment_label,
         "Tone": round(tone_score, 2),
         "Confidence Level": round(confidence_score, 2),
-        "improvement_tips": get_communication_tips(payload.text)
+        "improvement_tips": get_communication_tips(clean_text)
     }
 
     return {
@@ -269,9 +330,10 @@ class PostureCaptureRequest(BaseModel):
 @app.post("/capture-posture")
 async def capture_posture(payload: PostureCaptureRequest):
     try:
-        # Create directories if they don't exist
+        # Sanitize status to prevent path traversal
+        safe_status = payload.status if payload.status in ("correct", "incorrect") else "other"
         base_dir = "captured_postures"
-        target_dir = os.path.join(base_dir, payload.status)
+        target_dir = os.path.join(base_dir, safe_status)
         os.makedirs(target_dir, exist_ok=True)
         
         # Decode image
@@ -284,7 +346,6 @@ async def capture_posture(payload: PostureCaptureRequest):
             return {"status": "Error", "message": "Invalid image data"}
             
         # Generate filename with timestamp
-        import datetime
         timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         filename = f"{timestamp}_score_{int(payload.score)}.jpg"
         filepath = os.path.join(target_dir, filename)
@@ -419,12 +480,19 @@ def generate_resume_questions_gemini(text, role=None, count=8):
         if not raw:
             return None
 
+        # Strip optional markdown code fences returned by the model
+        if raw.startswith("```"):
+            raw = re.sub(r"^```(?:json)?\s*", "", raw)
+            raw = re.sub(r"\s*```$", "", raw).strip()
+
         questions = None
         try:
-            questions = json.loads(raw)
+            parsed = json.loads(raw)
+            if isinstance(parsed, list):
+                questions = [str(item).strip() for item in parsed if str(item).strip()]
         except json.JSONDecodeError:
             # Fallback: attempt to parse lines if JSON isn't returned
-            lines = [line.strip("-• \t") for line in raw.splitlines() if line.strip()]
+            lines = [line.strip("-• \t") for line in raw.splitlines() if line.strip() and not line.strip().startswith("```")]
             questions = [line for line in lines if len(line.split()) >= 3]
 
         return questions[:max(3, count)] if questions else None

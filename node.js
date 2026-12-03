@@ -108,19 +108,25 @@ function renderTranscriptHistory() {
     }
 
     if (transcriptHistoryEmptyEl) transcriptHistoryEmptyEl.style.display = "none";
-    transcriptHistoryEl.innerHTML = entries.map((entry) => {
+    transcriptHistoryEl.innerHTML = "";
+    entries.forEach((entry) => {
         const time = entry?.timestamp
             ? new Date(entry.timestamp).toLocaleString()
             : "Saved session";
         const words = Number.isFinite(entry?.words) ? `${entry.words} words` : "Words: N/A";
-        const text = entry?.text || "";
-        return `
-            <div class="transcript-entry">
-                <h5>${time} · ${words}</h5>
-                <p>${text}</p>
-            </div>
-        `;
-    }).join("");
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "transcript-entry";
+
+        const title = document.createElement("h5");
+        title.textContent = `${time} · ${words}`;
+
+        const textEl = document.createElement("p");
+        textEl.textContent = entry?.text || "";
+
+        wrapper.append(title, textEl);
+        transcriptHistoryEl.appendChild(wrapper);
+    });
 }
 
 function addTranscriptToHistory(text) {
@@ -141,7 +147,18 @@ function addTranscriptToHistory(text) {
     renderTranscriptHistory();
 }
 
+function stopCameraStream() {
+    const stream = camera?.srcObject;
+    if (stream && typeof stream.getTracks === "function") {
+        stream.getTracks().forEach((track) => track.stop());
+    }
+    if (camera) camera.srcObject = null;
+}
+
 async function initCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error("Camera and microphone access is not supported in this browser.");
+    }
     const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
     camera.srcObject = stream;
     camera.addEventListener("loadedmetadata", () => {
@@ -282,6 +299,7 @@ function onFaceResults(results) {
     const rightEyeCorner = lm[362];
     const leftEyeCorner = lm[263];
     const rightIris = lm[473];
+    if (!leftCorner || !rightCorner || !leftIris || !rightEyeCorner || !leftEyeCorner || !rightIris) return;
 
     const leftCenterX = (leftCorner.x + rightCorner.x) / 2;
     const rightCenterX = (rightEyeCorner.x + leftEyeCorner.x) / 2;
@@ -306,6 +324,7 @@ function onPoseResults(results) {
     const leftHip = lm[23];
     const rightHip = lm[24];
     const nose = lm[0];
+    if (!leftShoulder || !rightShoulder || !leftHip || !rightHip || !nose) return;
 
     const shoulderCenterX = (leftShoulder.x + rightShoulder.x) / 2;
     const hipCenterX = (leftHip.x + rightHip.x) / 2;
@@ -686,8 +705,14 @@ function startSpeech() {
         statusEl.textContent = "Listening...";
     };
 
+    let speechFatalError = false;
+
     recognition.onerror = (event) => {
-        const msg = event?.error ? `Mic error: ${event.error}` : "Mic error. Check permissions.";
+        const errCode = event?.error;
+        if (errCode === "not-allowed" || errCode === "service-not-allowed" || errCode === "audio-capture") {
+            speechFatalError = true;
+        }
+        const msg = errCode ? `Mic error: ${errCode}` : "Mic error. Check permissions.";
         statusEl.textContent = msg;
     };
 
@@ -738,12 +763,20 @@ function startSpeech() {
     };
 
     recognition.onend = () => {
-        if (running) {
-            recognition.start();
+        if (running && !speechFatalError) {
+            try {
+                recognition.start();
+            } catch (err) {
+                console.warn("Speech recognition restart skipped:", err);
+            }
         }
     };
 
-    recognition.start();
+    try {
+        recognition.start();
+    } catch (err) {
+        statusEl.textContent = "Could not start microphone recognition.";
+    }
 }
 
 function initTranscriptUI() {
@@ -921,6 +954,8 @@ function drawDetections(payload) {
 
         // Flip X coordinates for mirrored video
         x = viewW - (x + w);
+        overlayCtx.fillStyle = "rgba(0, 255, 0, 0.15)";
+        overlayCtx.strokeStyle = "#00ff00";
         overlayCtx.fillRect(x, y, w, h);
         overlayCtx.strokeRect(x, y, w, h);
         if (b.conf !== null && b.conf !== undefined) {
@@ -936,6 +971,8 @@ function drawDetections(payload) {
 startBtn.addEventListener("click", async () => {
     if (running) return;
     running = true;
+    startBtn.disabled = true;
+    stopBtn.disabled = false;
     startTime = Date.now();
     timerEl.textContent = "00:00";
     initTranscriptUI();
@@ -962,17 +999,27 @@ startBtn.addEventListener("click", async () => {
     if (liveFeedbackScoreEl) liveFeedbackScoreEl.textContent = "--";
     if (liveFeedbackTextEl) liveFeedbackTextEl.textContent = "Waiting for input...";
     updateMetrics();
-    await initCamera();
-    startPeopleDetection();
-    await initBodyTracking();
-    startSpeech();
-    await loadResumeQuestions();
-    startResumeQuestionSession();
-    startHeatmap();
-    updateTimer();
-    statusEl.textContent = "Live session started.";
-    startBtn.disabled = true;
-    stopBtn.disabled = false;
+
+    try {
+        await initCamera();
+        startPeopleDetection();
+        await initBodyTracking();
+        startSpeech();
+        await loadResumeQuestions();
+        startResumeQuestionSession();
+        startHeatmap();
+        updateTimer();
+        statusEl.textContent = "Live session started.";
+    } catch (err) {
+        running = false;
+        stopSpeech();
+        stopPeopleDetection();
+        stopHeatmap();
+        stopCameraStream();
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        statusEl.textContent = err?.message || "Failed to access camera/microphone.";
+    }
 });
 
 stopBtn.addEventListener("click", () => {
@@ -983,6 +1030,7 @@ stopBtn.addEventListener("click", () => {
     addTranscriptToHistory(finalTranscript);
     resetLiveCards("Session stopped.");
     if (mpCamera) mpCamera.stop();
+    stopCameraStream();
     stopPeopleDetection();
     stopHeatmap();
     startBtn.disabled = false;
@@ -1015,7 +1063,7 @@ if (nextResumeQuestionBtn) {
 function loadLastAnalysis() {
     if (!lastAnalysisEl) return;
     try {
-        const raw = localStorage.getItem("h.i.i_last_analysis");
+        const raw = localStorage.getItem("hii_last_analysis");
         if (!raw) return;
         const saved = JSON.parse(raw);
         const data = saved.data || {};

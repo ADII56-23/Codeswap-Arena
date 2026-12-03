@@ -31,6 +31,12 @@
             box-shadow: var(--shadow-soft);
         }
 
+        .video-stage {
+            position: relative;
+            border-radius: 16px;
+            overflow: hidden;
+        }
+
         .video-card video {
             width: 100%;
             border-radius: 16px;
@@ -60,6 +66,8 @@
             justify-content: space-between;
             align-items: center;
             color: #fff;
+            z-index: 3;
+            pointer-events: none;
         }
 
         .pill {
@@ -251,11 +259,13 @@
             <section class="live-layout">
                 <div>
                     <div class="card video-card">
-                        <video id="camera" autoplay playsinline muted></video>
-                        <canvas id="overlay" class="video-overlay-canvas"></canvas>
-                        <div class="video-overlay">
-                            <span class="pill" id="timer">00:00</span>
-                            <span class="pill" id="mic-status">Mic: Off</span>
+                        <div class="video-stage">
+                            <video id="camera" autoplay playsinline muted></video>
+                            <canvas id="overlay" class="video-overlay-canvas"></canvas>
+                            <div class="video-overlay">
+                                <span class="pill" id="timer">00:00</span>
+                                <span class="pill" id="mic-status">Mic: Off</span>
+                            </div>
                         </div>
                         <div class="controls">
                             <button class="primary" id="start-btn">Start Live</button>
@@ -344,9 +354,8 @@
                     </div>
 
                 </div>
-    </div>
-    </section>
-    </main>
+            </section>
+        </main>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>

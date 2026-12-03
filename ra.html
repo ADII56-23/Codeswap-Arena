@@ -13,12 +13,11 @@
         })();
     </script>
     <link rel="stylesheet" href="style.css">
-    <script src="https://kit.fontawesome.com/your-key.js" crossorigin="anonymous"></script>
 </head>
 <body>
     <div class="dashboard-container">
         <nav class="sidebar">
-            <h2><i></i>Holistic interview system:</i></h2>
+            <h2>Holistic interview system</h2>
             <ul class="sidebar-nav" id="sidebar-nav" data-default-page="dashboard">
                 <li class="active">
                     <button class="nav-link" type="button" data-page="dashboard">Dashboard</button>
@@ -126,6 +125,7 @@
                         <input id="resume-file" type="file" accept=".pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">
                         <button type="submit">Build Questions</button>
                         <span id="resume-status"></span>
+                        <textarea id="resume-text" rows="4" placeholder="Paste your resume text or key highlights here (recommended for PDF/DOCX uploads)..."></textarea>
                     </form>
                 </section>
 
@@ -453,6 +453,42 @@
         });
 
         renderTranscriptHistory();
+
+        const loadDashboardMetrics = () => {
+            try {
+                const raw = localStorage.getItem("hii_last_analysis");
+                if (!raw) return;
+                const saved = JSON.parse(raw);
+                const data = saved?.data || {};
+                const wpmEl = document.getElementById("wpm-value");
+                const fillerEl = document.getElementById("filler-value");
+                const sentimentEl = document.getElementById("sentiment-value");
+                const toneEl = document.getElementById("tone-modulation-value");
+                const confEl = document.getElementById("confidence-level-value");
+                const radialEl = document.querySelector(".radial-score");
+
+                if (wpmEl && Number.isFinite(Number(data.wpm))) {
+                    wpmEl.textContent = `${Math.round(Number(data.wpm))} WPM`;
+                }
+                if (fillerEl && Number.isFinite(Number(data.filler_count))) {
+                    fillerEl.textContent = String(data.filler_count);
+                }
+                if (sentimentEl && data.sentiment) {
+                    sentimentEl.textContent = String(data.sentiment);
+                }
+                if (toneEl && data["Tone"] !== undefined) {
+                    toneEl.textContent = `${Math.round(Number(data["Tone"]))}%`;
+                }
+                if (confEl && data["Confidence Level"] !== undefined) {
+                    confEl.textContent = `${Math.round(Number(data["Confidence Level"]))}%`;
+                }
+                if (radialEl && Number.isFinite(Number(data["Confidence Level"]))) {
+                    radialEl.textContent = `${Math.round(Number(data["Confidence Level"]))}%`;
+                }
+            } catch (_) {}
+        };
+
+        loadDashboardMetrics();
     </script>
 </body>
 </html>

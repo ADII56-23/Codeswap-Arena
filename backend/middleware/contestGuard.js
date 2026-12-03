@@ -3,7 +3,7 @@ const db = require('../database/db');
 function checkContestAccess(requiredPermission = 'view_contest') {
   return async (req, res, next) => {
     try {
-      const eventId = req.params.id || req.params.eventId || req.body.eventId || req.query.eventId;
+      const eventId = req.params.eventId || req.params.id || req.body.eventId || req.query.eventId;
 
       if (!eventId) {
         return res.status(400).json({ success: false, message: 'Event ID is required for authorization.' });
@@ -120,6 +120,27 @@ function checkContestAccess(requiredPermission = 'view_contest') {
   };
 }
 
+function checkRoundAccess(requiredPermission = 'view_contest') {
+  return async (req, res, next) => {
+    try {
+      const roundId = req.params.id || req.params.roundId;
+      if (!roundId) {
+        return res.status(400).json({ success: false, message: 'Round ID is required for authorization.' });
+      }
+      const roundRes = await db.query('SELECT event_id FROM rounds WHERE id = $1', [roundId]);
+      if (roundRes.rows.length === 0) {
+        return res.status(404).json({ success: false, message: 'Round not found.' });
+      }
+      req.params.eventId = roundRes.rows[0].event_id;
+      return checkContestAccess(requiredPermission)(req, res, next);
+    } catch (err) {
+      console.error('[RoundGuard Error]:', err);
+      return res.status(500).json({ success: false, message: 'Server authorization check failed.' });
+    }
+  };
+}
+
 module.exports = {
-  checkContestAccess
+  checkContestAccess,
+  checkRoundAccess
 };
