@@ -53,3 +53,10 @@ export function leaveContestRoom(eventId) {
     s.emit('leave_contest', { eventId });
   }
 }
+
+export function disconnectSocket() {
+  if (socket) {
+    socket.disconnect();
+    socket = null;
+  }
+}
