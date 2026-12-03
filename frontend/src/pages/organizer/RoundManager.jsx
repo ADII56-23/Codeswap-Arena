@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { roundApi } from '../../services/api';
 import Timer from '../../components/Timer';
 import Loading from '../../components/Loading';
+import { formatRoundTitle } from '../../utils/roundLabel';
 import {
   Layers,
   Play,
@@ -188,7 +189,7 @@ export default function RoundManager() {
                   Active Contest Phase
                 </span>
                 <h2 className="text-xl sm:text-2xl font-extrabold text-white">
-                  Round {selectedRound.round_number}: {selectedRound.round_name}
+                  {formatRoundTitle(selectedRound)}
                 </h2>
                 <p className="text-xs text-zinc-400 mt-1">{selectedRound.description}</p>
                 <div className="flex flex-wrap items-center gap-2 mt-2 text-[11px] font-mono">

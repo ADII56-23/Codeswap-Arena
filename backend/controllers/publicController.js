@@ -2,7 +2,7 @@ const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');
 const db = require('../database/db');
 const { success, error } = require('../utils/response');
-const { findEventByCode } = require('../utils/contestCode');
+const { findEventByCode, insertParticipantWithUniqueCode } = require('../utils/contestCode');
 
 // GET /api/public/contests
 async function getPublicContests(req, res) {
@@ -151,16 +151,15 @@ async function joinContest(req, res) {
     }
 
     // Generate unique participant code and access code
-    const pCode = `PART${String(currentCount + 1).padStart(3, '0')}`;
     const rawAccessCode = `SWAP-${Math.random().toString(36).substring(2, 6).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
     const accessCodeHash = await bcrypt.hash(rawAccessCode, 10);
-    const pId = uuidv4();
-
-    await db.query(
-      `INSERT INTO participants (id, event_id, participant_code, display_name, email, access_code_hash)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [pId, id, pCode, display_name.trim(), email ? email.trim() : null, accessCodeHash]
-    );
+    const { id: pId, participant_code: pCode } = await insertParticipantWithUniqueCode({
+      eventId: id,
+      prefix: 'PART',
+      displayName: display_name.trim(),
+      email: email ? email.trim() : null,
+      accessCodeHash,
+    });
 
     return success(res, {
       participant_id: pId,

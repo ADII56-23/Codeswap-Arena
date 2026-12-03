@@ -68,6 +68,10 @@ function initSocket(server) {
       }
     });
 
+    socket.on('error', (err) => {
+      console.warn(`[Socket] Client socket error (${socket.id}):`, err?.message || err);
+    });
+
     socket.on('disconnect', () => {
       // client disconnected
     });

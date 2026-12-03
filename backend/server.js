@@ -8,7 +8,25 @@ const { initSocket } = require('./socket/socketManager');
 const server = http.createServer(app);
 
 // Initialize Socket.IO
-initSocket(server);
+const io = initSocket(server);
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[Unhandled Rejection]:', reason);
+});
+
+async function shutdown(signal) {
+  console.log(`\n[Server] Received ${signal}, closing connections...`);
+  try {
+    io.close();
+  } catch (_) {}
+  server.close(() => {
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(0), 2000).unref();
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
 
 async function startServer() {
   try {

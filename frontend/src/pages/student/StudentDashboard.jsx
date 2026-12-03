@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { studentApi } from '../../services/api';
 import Timer from '../../components/Timer';
 import Loading from '../../components/Loading';
+import { formatRoundTitle } from '../../utils/roundLabel';
 import {
   Code2,
   Repeat2,
@@ -103,7 +104,7 @@ export default function StudentDashboard() {
               Active Competition Stage
             </span>
             <h2 className="text-xl font-bold text-white">
-              {round ? `Round ${round.round_number}: ${round.round_name}` : 'Contest Preparation'}
+              {round ? formatRoundTitle(round) : 'Contest Preparation'}
             </h2>
           </div>
 

@@ -545,10 +545,10 @@ int main() {
     // 7. Seed 4 Rounds with decreasing time limits for Event 1
     const round1Id = uuidv4();
     const roundConfigs = [
-      { id: round1Id, num: 1, name: 'Round 1: Opening Qualifier', desc: 'Introduce max 6 bugs in your assigned ~40-line program, swap anonymously, and debug fast!', bugM: 15, debugM: 25, status: 'bug_introduction' },
-      { id: uuidv4(), num: 2, name: 'Round 2: Elimination Round', desc: 'Decreased timer challenge for advancing teams.', bugM: 12, debugM: 20, status: 'preparation' },
-      { id: uuidv4(), num: 3, name: 'Round 3: Semi-Finals', desc: 'High-speed sabotage and repair showdown.', bugM: 10, debugM: 15, status: 'preparation' },
-      { id: uuidv4(), num: 4, name: 'Round 4: Grand Finals', desc: 'Final championship round with tightest time limit.', bugM: 8, debugM: 10, status: 'preparation' }
+      { id: round1Id, num: 1, name: 'Opening Qualifier', desc: 'Introduce max 6 bugs in your assigned ~40-line program, swap anonymously, and debug fast!', bugM: 15, debugM: 25, status: 'bug_introduction' },
+      { id: uuidv4(), num: 2, name: 'Elimination Round', desc: 'Decreased timer challenge for advancing teams.', bugM: 12, debugM: 20, status: 'preparation' },
+      { id: uuidv4(), num: 3, name: 'Semi-Finals', desc: 'High-speed sabotage and repair showdown.', bugM: 10, debugM: 15, status: 'preparation' },
+      { id: uuidv4(), num: 4, name: 'Grand Finals', desc: 'Final championship round with tightest time limit.', bugM: 8, debugM: 10, status: 'preparation' }
     ];
 
     for (const rc of roundConfigs) {

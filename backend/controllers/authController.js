@@ -5,7 +5,7 @@ const db = require('../database/db');
 const config = require('../config/config');
 const { success, error } = require('../utils/response');
 const { logAudit } = require('../utils/auditLogger');
-const { findEventByCode, autoAssignForDirectJoin } = require('../utils/contestCode');
+const { findEventByCode, autoAssignForDirectJoin, insertParticipantWithUniqueCode } = require('../utils/contestCode');
 
 function generateToken(payload) {
   return jwt.sign(payload, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
@@ -275,14 +275,14 @@ async function directEnterParticipant(req, res) {
         return error(res, 'This contest has reached maximum participant capacity.', 400);
       }
 
-      const pCode = `TEAM${String(currentCount + 1).padStart(3, '0')}`;
-      const pId = uuidv4();
-
-      await db.query(
-        `INSERT INTO participants (id, event_id, participant_code, display_name, preferred_language, access_code_hash, status)
-         VALUES ($1, $2, $3, $4, $5, NULL, 'active')`,
-        [pId, event.id, pCode, cleanName, chosenLang]
-      );
+      const { id: pId } = await insertParticipantWithUniqueCode({
+        eventId: event.id,
+        prefix: 'TEAM',
+        displayName: cleanName,
+        preferredLanguage: chosenLang,
+        accessCodeHash: null,
+        status: 'active',
+      });
 
       isNew = true;
       const insertedRes = await db.query(

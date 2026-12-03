@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { authApi } from '../services/api';
-import { reconnectSocket } from '../services/socket';
+import { reconnectSocket, disconnectSocket } from '../services/socket';
 
 const AuthContext = createContext(null);
 
@@ -98,7 +98,7 @@ export function AuthProvider({ children }) {
     } catch (_) {}
     localStorage.removeItem('codeswap_token');
     setUser(null);
-    reconnectSocket();
+    disconnectSocket();
   };
 
   const updatePreferredLanguage = (language) => {

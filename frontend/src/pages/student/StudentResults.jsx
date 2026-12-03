@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import { studentApi, leaderboardApi } from '../../services/api';
 import Leaderboard from '../../components/Leaderboard';
 import Loading from '../../components/Loading';
+import { formatRoundTitle } from '../../utils/roundLabel';
 import { Trophy, Award, CheckCircle2, Star, MessageSquare } from 'lucide-react';
 
 export default function StudentResults() {
@@ -77,7 +78,7 @@ export default function StudentResults() {
               <div key={r.id} className="bg-[#121215] rounded-2xl border border-[#27272e] p-6 shadow-sm space-y-4">
                 <div className="flex items-center justify-between border-b border-[#1f1f24] pb-3">
                   <h3 className="font-bold text-white text-sm">
-                    Round {r.round_number}: {r.round_name}
+                    {formatRoundTitle(r)}
                   </h3>
                   <span className="font-mono font-extrabold text-[#facc15] text-lg">
                     {parseFloat(r.total_score || 0).toFixed(1)} / 100

@@ -3,6 +3,7 @@ const { v4: uuidv4 } = require('uuid');
 const db = require('../database/db');
 const { success, error } = require('../utils/response');
 const { logAudit } = require('../utils/auditLogger');
+const { insertParticipantWithUniqueCode } = require('../utils/contestCode');
 
 // Generate access code
 function generateAccessCode() {
@@ -68,16 +69,15 @@ async function addParticipant(req, res) {
     }
 
     // Generate unique participant code
-    const pCode = `PART${String(currentCount + 1).padStart(3, '0')}`;
     const plainAccessCode = generateAccessCode();
     const accessCodeHash = await bcrypt.hash(plainAccessCode, 10);
-    const pId = uuidv4();
-
-    await db.query(
-      `INSERT INTO participants (id, event_id, participant_code, display_name, email, access_code_hash)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [pId, id, pCode, display_name.trim(), email ? email.trim() : null, accessCodeHash]
-    );
+    const { id: pId, participant_code: pCode } = await insertParticipantWithUniqueCode({
+      eventId: id,
+      prefix: 'PART',
+      displayName: display_name.trim(),
+      email: email ? email.trim() : null,
+      accessCodeHash,
+    });
 
     await logAudit({
       eventId: id,
@@ -128,17 +128,15 @@ async function importParticipants(req, res) {
       const name = item.display_name || item.name;
       if (!name) continue;
 
-      currentCount++;
-      const pCode = `PART${String(currentCount).padStart(3, '0')}`;
       const plainAccessCode = generateAccessCode();
       const accessCodeHash = await bcrypt.hash(plainAccessCode, 10);
-      const pId = uuidv4();
-
-      await db.query(
-        `INSERT INTO participants (id, event_id, participant_code, display_name, email, access_code_hash)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [pId, id, pCode, name.trim(), item.email ? item.email.trim() : null, accessCodeHash]
-      );
+      const { id: pId, participant_code: pCode } = await insertParticipantWithUniqueCode({
+        eventId: id,
+        prefix: 'PART',
+        displayName: name.trim(),
+        email: item.email ? item.email.trim() : null,
+        accessCodeHash,
+      });
 
       createdList.push({
         id: pId,

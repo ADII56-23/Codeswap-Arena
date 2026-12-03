@@ -8,8 +8,10 @@ export function getSocket() {
     socket = io('/', {
       auth: { token },
       autoConnect: true,
+      transports: ['websocket', 'polling'],
       reconnectionAttempts: 10,
-      reconnectionDelay: 1000,
+      reconnectionDelay: 2000,
+      reconnectionDelayMax: 10000,
     });
 
     socket.on('connect', () => {
@@ -20,15 +22,23 @@ export function getSocket() {
     socket.on('disconnect', () => {
       console.log('[Socket.IO] Disconnected from server');
     });
+
+    socket.on('connect_error', () => {
+      // Prevent noisy unhandled socket connection errors when server is restarting
+    });
   }
   return socket;
 }
 
-export function reconnectSocket() {
+export function disconnectSocket() {
   if (socket) {
     socket.disconnect();
     socket = null;
   }
+}
+
+export function reconnectSocket() {
+  disconnectSocket();
   return getSocket();
 }
 

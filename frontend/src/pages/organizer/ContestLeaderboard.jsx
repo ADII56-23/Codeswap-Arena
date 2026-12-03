@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { roundApi, leaderboardApi } from '../../services/api';
 import Leaderboard from '../../components/Leaderboard';
 import Loading from '../../components/Loading';
+import { formatRoundTitle } from '../../utils/roundLabel';
 import { Trophy, Layers, Sparkles } from 'lucide-react';
 
 export default function ContestLeaderboard() {
@@ -141,7 +142,7 @@ export default function ContestLeaderboard() {
           >
             {rounds.map((r) => (
               <option key={r.id} value={r.id}>
-                Round {r.round_number}: {r.round_name}
+                {formatRoundTitle(r)}
               </option>
             ))}
           </select>
