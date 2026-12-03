@@ -34,6 +34,9 @@ export default function RoundManager() {
   const [loading, setLoading] = useState(true);
   const [selectedRound, setSelectedRound] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [editBugMins, setEditBugMins] = useState(15);
+  const [editDebugMins, setEditDebugMins] = useState(25);
+  const [editMaxErrors, setEditMaxErrors] = useState(6);
 
   const fetchRounds = async () => {
     try {
@@ -58,6 +61,32 @@ export default function RoundManager() {
   useEffect(() => {
     fetchRounds();
   }, [eventId]);
+
+  useEffect(() => {
+    if (selectedRound) {
+      setEditBugMins(selectedRound.bug_intro_duration_minutes || 15);
+      setEditDebugMins(selectedRound.debug_duration_minutes || 25);
+      setEditMaxErrors(selectedRound.max_errors || 6);
+    }
+  }, [selectedRound?.id]);
+
+  const handleSaveRoundTimers = async () => {
+    if (!selectedRound) return;
+    setActionLoading(true);
+    try {
+      await roundApi.updateRound(selectedRound.id, {
+        bug_intro_duration_minutes: parseInt(editBugMins, 10),
+        debug_duration_minutes: parseInt(editDebugMins, 10),
+        max_errors: parseInt(editMaxErrors, 10),
+      });
+      await fetchRounds();
+      alert('Round timer & error limit updated!');
+    } catch (err) {
+      alert(err.message || 'Failed to update round settings.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
   const handleStartRound = async () => {
     if (!selectedRound) return;
@@ -162,6 +191,17 @@ export default function RoundManager() {
                   Round {selectedRound.round_number}: {selectedRound.round_name}
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">{selectedRound.description}</p>
+                <div className="flex flex-wrap items-center gap-2 mt-2 text-[11px] font-mono">
+                  <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">
+                    Bug Intro: {selectedRound.bug_intro_duration_minutes}m
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">
+                    Repair: {selectedRound.debug_duration_minutes}m
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-700 font-semibold">
+                    Max Errors: {selectedRound.max_errors || 6}
+                  </span>
+                </div>
               </div>
 
               {/* Timer & Controls */}
@@ -232,6 +272,46 @@ export default function RoundManager() {
 
               <div className="flex items-center gap-2 shrink-0">
                 {selectedRound.status === 'preparation' && (
+                  <div className="flex flex-wrap items-center gap-2 mr-2 bg-white px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
+                    <label className="text-slate-500">Bug (m):</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={180}
+                      value={editBugMins}
+                      onChange={(e) => setEditBugMins(e.target.value)}
+                      className="w-12 px-1.5 py-0.5 border border-slate-200 rounded font-mono font-bold text-center"
+                    />
+                    <label className="text-slate-500">Repair (m):</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={180}
+                      value={editDebugMins}
+                      onChange={(e) => setEditDebugMins(e.target.value)}
+                      className="w-12 px-1.5 py-0.5 border border-slate-200 rounded font-mono font-bold text-center"
+                    />
+                    <label className="text-slate-500">Max Err:</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={editMaxErrors}
+                      onChange={(e) => setEditMaxErrors(e.target.value)}
+                      className="w-12 px-1.5 py-0.5 border border-slate-200 rounded font-mono font-bold text-center"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleSaveRoundTimers}
+                      disabled={actionLoading}
+                      className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"
+                    >
+                      Save
+                    </button>
+                  </div>
+                )}
+
+                {selectedRound.status === 'preparation' && (
                   <button
                     onClick={handleStartRound}
                     disabled={actionLoading}
@@ -270,13 +350,21 @@ export default function RoundManager() {
                   </button>
                 )}
 
-                {selectedRound.status === 'evaluation' && (
-                  <Link
-                    to={`/organizer/contests/${eventId}/evaluations`}
-                    className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs shadow-md shadow-indigo-600/30 flex items-center gap-1.5"
-                  >
-                    <Award className="w-3.5 h-3.5" /> Review Evaluations & Marks
-                  </Link>
+                {(selectedRound.status === 'evaluation' || selectedRound.status === 'results') && (
+                  <div className="flex items-center gap-2">
+                    <Link
+                      to={`/organizer/contests/${eventId}/evaluations`}
+                      className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs shadow-sm flex items-center gap-1.5"
+                    >
+                      <Award className="w-3.5 h-3.5" /> Verify Submissions
+                    </Link>
+                    <Link
+                      to={`/organizer/contests/${eventId}/leaderboard`}
+                      className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs shadow-md shadow-indigo-600/30 flex items-center gap-1.5"
+                    >
+                      Decide Advancement <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
                 )}
               </div>
             </div>

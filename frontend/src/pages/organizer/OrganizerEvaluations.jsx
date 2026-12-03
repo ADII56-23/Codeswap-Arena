@@ -30,6 +30,10 @@ export default function OrganizerEvaluations() {
   // Form states for manual review
   const [orgScore, setOrgScore] = useState(20);
   const [expScore, setExpScore] = useState(20);
+  const [correctFixes, setCorrectFixes] = useState(0);
+  const [unresolvedErrors, setUnresolvedErrors] = useState(0);
+  const [isFullyFixed, setIsFullyFixed] = useState(false);
+  const [isQualified, setIsQualified] = useState(false);
   const [comments, setComments] = useState('');
   const [adjustReason, setAdjustReason] = useState('');
   const [evalStatus, setEvalStatus] = useState('completed');
@@ -77,6 +81,10 @@ export default function OrganizerEvaluations() {
         setEvalDetails(res.data);
         setOrgScore(parseFloat(ev.organizer_score || 20));
         setExpScore(parseFloat(ev.explanation_score || 20));
+        setCorrectFixes(parseInt(ev.correct_fixes_count || 0, 10));
+        setUnresolvedErrors(parseInt(ev.unresolved_errors_count || 0, 10));
+        setIsFullyFixed(Boolean(ev.is_fully_fixed));
+        setIsQualified(Boolean(ev.is_qualified));
         setComments(ev.organizer_comments || '');
         setAdjustReason(ev.score_adjustment_reason || '');
         setEvalStatus(ev.status || 'completed');
@@ -96,6 +104,10 @@ export default function OrganizerEvaluations() {
       await evaluationApi.reviewEvaluation(selectedEval.id, {
         organizer_score: parseFloat(orgScore),
         explanation_score: parseFloat(expScore),
+        correct_fixes_count: parseInt(correctFixes, 10),
+        unresolved_errors_count: parseInt(unresolvedErrors, 10),
+        is_fully_fixed: Boolean(isFullyFixed),
+        is_qualified: Boolean(isQualified),
         organizer_comments: comments,
         score_adjustment_reason: adjustReason || 'Standard review',
         status: evalStatus,
@@ -143,14 +155,14 @@ export default function OrganizerEvaluations() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
-                <th className="py-3 px-4">Participant Code</th>
-                <th className="py-3 px-4">Participant Name</th>
-                <th className="py-3 px-4 text-center">Auto Score (60)</th>
-                <th className="py-3 px-4 text-center">Manual Review (20)</th>
-                <th className="py-3 px-4 text-center">Explanation (20)</th>
-                <th className="py-3 px-4 text-center">Total Score (100)</th>
-                <th className="py-3 px-4 text-center">Status</th>
-                <th className="py-3 px-4 text-right pr-6">Review Action</th>
+                <th className="py-3 px-4">Team / ID</th>
+                <th className="py-3 px-4">Name</th>
+                <th className="py-3 px-4 text-center">Repair Time</th>
+                <th className="py-3 px-4 text-center">Fixes / Unresolved</th>
+                <th className="py-3 px-4 text-center">Tests</th>
+                <th className="py-3 px-4 text-center">Total (100)</th>
+                <th className="py-3 px-4 text-center">Qualification</th>
+                <th className="py-3 px-4 text-right pr-6">Verify</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
@@ -169,14 +181,18 @@ export default function OrganizerEvaluations() {
                       </span>
                     </td>
                     <td className="py-3 px-4 font-semibold text-slate-900">{ev.participant_name}</td>
-                    <td className="py-3 px-4 text-center font-mono font-bold text-slate-700">
-                      {parseFloat(ev.automated_score || 0).toFixed(1)}
+                    <td className="py-3 px-4 text-center font-mono text-xs font-bold text-slate-700">
+                      {Math.floor((ev.time_taken_seconds || 0) / 60)}m {(ev.time_taken_seconds || 0) % 60}s
                     </td>
-                    <td className="py-3 px-4 text-center font-mono font-medium text-slate-700">
-                      {parseFloat(ev.organizer_score || 0).toFixed(1)}
+                    <td className="py-3 px-4 text-center font-mono text-xs">
+                      <span className="font-bold text-emerald-700">{ev.correct_fixes_count || 0} fixed</span>
+                      <span className="text-slate-400 mx-1">•</span>
+                      <span className={`font-bold ${(ev.unresolved_errors_count || 0) === 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                        {ev.unresolved_errors_count || 0} unresolved
+                      </span>
                     </td>
-                    <td className="py-3 px-4 text-center font-mono font-medium text-slate-700">
-                      {parseFloat(ev.explanation_score || 0).toFixed(1)}
+                    <td className="py-3 px-4 text-center font-mono text-xs font-bold text-slate-700">
+                      {ev.test_cases_passed}/{ev.total_test_cases}
                     </td>
                     <td className="py-3 px-4 text-center">
                       <span className="font-mono font-extrabold text-base text-indigo-600">
@@ -184,17 +200,19 @@ export default function OrganizerEvaluations() {
                       </span>
                     </td>
                     <td className="py-3 px-4 text-center">
-                      <span
-                        className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
-                          ev.status === 'completed'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : ev.status === 'flagged'
-                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                            : 'bg-amber-50 text-amber-700 border border-amber-200'
-                        }`}
-                      >
-                        {ev.status}
-                      </span>
+                      {ev.is_qualified ? (
+                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          Qualified
+                        </span>
+                      ) : ev.is_fully_fixed ? (
+                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                          All Fixed
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                          Pending
+                        </span>
+                      )}
                     </td>
                     <td className="py-3 px-4 text-right pr-6">
                       <button
@@ -341,6 +359,49 @@ export default function OrganizerEvaluations() {
                       className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold"
                     />
                   </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-indigo-100">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Correct Fixes</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={20}
+                      value={correctFixes}
+                      onChange={(e) => setCorrectFixes(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Unresolved Errors</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={20}
+                      value={unresolvedErrors}
+                      onChange={(e) => setUnresolvedErrors(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-white"
+                    />
+                  </div>
+                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer pt-4">
+                    <input
+                      type="checkbox"
+                      checked={isFullyFixed}
+                      onChange={(e) => setIsFullyFixed(e.target.checked)}
+                      className="rounded text-indigo-600"
+                    />
+                    Fully Fixed
+                  </label>
+                  <label className="flex items-center gap-2 text-xs font-semibold text-emerald-700 cursor-pointer pt-4">
+                    <input
+                      type="checkbox"
+                      checked={isQualified}
+                      onChange={(e) => setIsQualified(e.target.checked)}
+                      className="rounded text-emerald-600"
+                    />
+                    Advance Team
+                  </label>
                 </div>
 
                 <div>

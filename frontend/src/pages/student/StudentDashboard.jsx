@@ -56,7 +56,15 @@ export default function StudentDashboard() {
             Welcome back, {user?.name || user?.display_name}!
           </h1>
           <p className="text-xs text-slate-300 mt-1">
-            Enrolled Contest: <span className="font-semibold text-white">{user?.event_name || 'CodeSwap Battle'}</span>
+            Contest: <span className="font-semibold text-white">{user?.event_name || 'CodeSwap Battle'}</span>
+            {(user?.preferred_language || taskData?.participantMeta?.preferred_language) && (
+              <>
+                {' '}• Language:{' '}
+                <span className="font-mono uppercase font-bold text-indigo-300">
+                  {user?.preferred_language || taskData?.participantMeta?.preferred_language}
+                </span>
+              </>
+            )}
           </p>
         </div>
 
@@ -151,14 +159,17 @@ export default function StudentDashboard() {
           </div>
         )}
 
-        {(phase === 'evaluation' || phase === 'results' || phase === 'completed') && (
+        {(phase === 'evaluation' || phase === 'results' || phase === 'completed' || phase === 'eliminated' || phase === 'idle') && (
           <div className="p-6 rounded-2xl bg-purple-50/60 border border-purple-200 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
               <div className="flex items-center gap-2 text-purple-900 font-bold text-base">
-                <Trophy className="w-5 h-5 text-purple-600" /> Stage 4: Evaluations & Standings
+                <Trophy className="w-5 h-5 text-purple-600" />{' '}
+                {phase === 'eliminated' ? 'Tournament Round Concluded' : 'Stage 4: Evaluations & Standings'}
               </div>
               <p className="text-xs text-purple-800 mt-1 max-w-xl">
-                Debugging submissions are being evaluated against automated hidden test cases and organizer review. View your scores and leaderboard position!
+                {phase === 'eliminated'
+                  ? taskData?.message
+                  : 'Debugging submissions are evaluated by completion speed, unresolved errors, hidden test cases, and organizer verification.'}
               </p>
             </div>
 

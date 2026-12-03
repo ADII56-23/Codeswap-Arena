@@ -29,7 +29,8 @@ export default function CreateContest() {
     max_participants: 50,
     start_time: new Date(Date.now() + 3600000).toISOString().slice(0, 16),
     end_time: new Date(Date.now() + 86400000).toISOString().slice(0, 16),
-    total_rounds: 1,
+    total_rounds: 4,
+    max_errors_per_submission: 6,
     rules: '1. Participants must keep core function signatures intact.\n2. Introduce non-trivial bugs.\n3. Automated tests will evaluate fixes after swap.',
     scoring_test_cases: 60,
     scoring_organizer_review: 20,
@@ -65,6 +66,7 @@ export default function CreateContest() {
         visibility: formData.visibility,
         allowed_languages: formData.allowed_languages,
         max_participants: parseInt(formData.max_participants, 10),
+        max_errors_per_submission: parseInt(formData.max_errors_per_submission, 10) || 6,
         start_time: new Date(formData.start_time).toISOString(),
         end_time: new Date(formData.end_time).toISOString(),
         total_rounds: parseInt(formData.total_rounds, 10),
@@ -143,12 +145,16 @@ export default function CreateContest() {
             <p className="text-xs text-slate-500 mt-1">{createdContest.name} is ready for participant onboarding.</p>
           </div>
 
-          {createdContest.pin && (
+          {(createdContest.pin || createdContest.contest_code) && (
             <div className="p-5 rounded-2xl bg-slate-900 text-white font-mono text-center space-y-2 border border-slate-800">
-              <span className="text-xs text-slate-400 block uppercase tracking-wider">Private Contest PIN:</span>
-              <span className="text-3xl font-extrabold text-amber-400 tracking-[0.2em]">{createdContest.pin}</span>
-              <p className="text-[11px] text-slate-400 mt-1">
-                Save this PIN. Private participants will use this PIN to enter this contest.
+              <span className="text-xs text-slate-400 block uppercase tracking-wider">
+                {createdContest.pin ? 'Private Contest PIN / Entry Code:' : 'Shareable Contest Entry Code:'}
+              </span>
+              <span className="text-3xl font-extrabold text-amber-400 tracking-[0.2em]">
+                {createdContest.pin || createdContest.contest_code}
+              </span>
+              <p className="text-[11px] text-slate-400 mt-1 font-sans">
+                Share this code with students — they simply enter it along with their name and chosen language to join!
               </p>
             </div>
           )}
@@ -358,10 +364,10 @@ export default function CreateContest() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Maximum Participants *
+                    Max Teams / Students *
                   </label>
                   <input
                     type="number"
@@ -388,6 +394,26 @@ export default function CreateContest() {
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-600"
                   />
                 </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Max Errors / Submission *
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    required
+                    value={formData.max_errors_per_submission}
+                    onChange={(e) => setFormData({ ...formData, max_errors_per_submission: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-600"
+                  />
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-indigo-50/60 border border-indigo-100 text-xs text-indigo-900">
+                <span className="font-bold block mb-1">Automatic Decreasing Round Timers:</span>
+                <span>Rounds are automatically created with decreasing durations (e.g., R1: 15m/25m → R2: 12m/20m → R3: 10m/15m → R4: 8m/10m), adjustable anytime before start.</span>
               </div>
 
               <div className="flex justify-between pt-4 border-t border-slate-100">

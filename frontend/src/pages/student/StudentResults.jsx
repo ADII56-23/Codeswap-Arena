@@ -85,16 +85,22 @@ export default function StudentResults() {
 
                 <div className="grid grid-cols-3 gap-2 text-center text-xs">
                   <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                    <span className="text-[10px] text-slate-400 block mb-0.5">Automated Tests</span>
-                    <span className="font-mono font-bold text-slate-800">{parseFloat(r.automated_score || 0).toFixed(1)} / 60</span>
+                    <span className="text-[10px] text-slate-400 block mb-0.5">Repair Time</span>
+                    <span className="font-mono font-bold text-slate-800">
+                      {Math.floor((r.time_taken_seconds || 0) / 60)}m {(r.time_taken_seconds || 0) % 60}s
+                    </span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                    <span className="text-[10px] text-slate-400 block mb-0.5">Code Review</span>
-                    <span className="font-mono font-bold text-slate-800">{parseFloat(r.organizer_score || 0).toFixed(1)} / 20</span>
+                    <span className="text-[10px] text-slate-400 block mb-0.5">Correct Fixes</span>
+                    <span className="font-mono font-bold text-emerald-700">
+                      {r.correct_fixes_count || 0} / {r.total_inserted_errors || 0}
+                    </span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                    <span className="text-[10px] text-slate-400 block mb-0.5">Explanation</span>
-                    <span className="font-mono font-bold text-slate-800">{parseFloat(r.explanation_score || 0).toFixed(1)} / 20</span>
+                    <span className="text-[10px] text-slate-400 block mb-0.5">Unresolved</span>
+                    <span className={`font-mono font-bold ${(r.unresolved_errors_count || 0) === 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                      {r.unresolved_errors_count || 0}
+                    </span>
                   </div>
                 </div>
 
@@ -102,6 +108,11 @@ export default function StudentResults() {
                   <span className="flex items-center gap-1 font-semibold text-emerald-600">
                     <CheckCircle2 className="w-3.5 h-3.5" /> {r.test_cases_passed} / {r.total_test_cases} Tests Passed
                   </span>
+                  {r.is_qualified && (
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                      Qualified for Next Round
+                    </span>
+                  )}
                 </div>
 
                 {r.organizer_comments && (

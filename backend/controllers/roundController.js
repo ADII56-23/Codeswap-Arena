@@ -42,23 +42,28 @@ async function getRoundsByEvent(req, res) {
 async function createRound(req, res) {
   try {
     const { id } = req.params;
-    const { round_name, description, bug_intro_duration_minutes = 20, debug_duration_minutes = 30, scoring_config } = req.body;
+    const { round_name, description, bug_intro_duration_minutes, debug_duration_minutes, max_errors = 6, scoring_config } = req.body;
 
     const countRes = await db.query(`SELECT COUNT(*) FROM rounds WHERE event_id = $1`, [id]);
     const nextNumber = parseInt(countRes.rows[0].count, 10) + 1;
 
+    // Default decreasing timers based on round number
+    const defaultBugMins = Math.max(5, 18 - nextNumber * 2);
+    const defaultDebugMins = Math.max(8, 28 - nextNumber * 4);
+
     const roundId = uuidv4();
     await db.query(
-      `INSERT INTO rounds (id, event_id, round_number, round_name, description, bug_intro_duration_minutes, debug_duration_minutes, scoring_config, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'preparation')`,
+      `INSERT INTO rounds (id, event_id, round_number, round_name, description, bug_intro_duration_minutes, debug_duration_minutes, max_errors, scoring_config, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'preparation')`,
       [
         roundId,
         id,
         nextNumber,
         round_name || `Round ${nextNumber}`,
         description || null,
-        parseInt(bug_intro_duration_minutes, 10) || 20,
-        parseInt(debug_duration_minutes, 10) || 30,
+        parseInt(bug_intro_duration_minutes, 10) || defaultBugMins,
+        parseInt(debug_duration_minutes, 10) || defaultDebugMins,
+        parseInt(max_errors, 10) || 6,
         scoring_config ? JSON.stringify(scoring_config) : JSON.stringify({ test_cases: 60, organizer_review: 20, explanation: 20 })
       ]
     );
@@ -67,6 +72,125 @@ async function createRound(req, res) {
   } catch (err) {
     console.error('[Create Round Error]:', err);
     return error(res, 'Failed to create round.', 500, err.message);
+  }
+}
+
+// PATCH /api/rounds/:id (Update round durations / max errors before start)
+async function updateRound(req, res) {
+  try {
+    const { id } = req.params;
+    const { round_name, description, bug_intro_duration_minutes, debug_duration_minutes, max_errors } = req.body;
+
+    const roundRes = await db.query(`SELECT * FROM rounds WHERE id = $1`, [id]);
+    if (roundRes.rows.length === 0) return error(res, 'Round not found.', 404);
+    const round = roundRes.rows[0];
+
+    await db.query(
+      `UPDATE rounds SET
+        round_name = COALESCE($1, round_name),
+        description = COALESCE($2, description),
+        bug_intro_duration_minutes = COALESCE($3, bug_intro_duration_minutes),
+        debug_duration_minutes = COALESCE($4, debug_duration_minutes),
+        max_errors = COALESCE($5, max_errors),
+        updated_at = CURRENT_TIMESTAMP
+       WHERE id = $6`,
+      [
+        round_name || null,
+        description !== undefined ? description : null,
+        bug_intro_duration_minutes ? parseInt(bug_intro_duration_minutes, 10) : null,
+        debug_duration_minutes ? parseInt(debug_duration_minutes, 10) : null,
+        max_errors ? parseInt(max_errors, 10) : null,
+        id
+      ]
+    );
+
+    return success(res, { id }, 'Round settings updated successfully.');
+  } catch (err) {
+    console.error('[Update Round Error]:', err);
+    return error(res, 'Failed to update round.', 500, err.message);
+  }
+}
+
+// POST /api/rounds/:id/advance (Organizer confirms advancing teams to next round)
+// Ranking rule: Fastest fully-fixed team advances; if nobody finishes, fewest unresolved errors wins.
+async function decideAdvancement(req, res) {
+  try {
+    const { id } = req.params;
+    const { qualified_participant_ids, top_n, eliminate_others = true } = req.body;
+
+    const roundRes = await db.query(`SELECT * FROM rounds WHERE id = $1`, [id]);
+    if (roundRes.rows.length === 0) return error(res, 'Round not found.', 404);
+    const round = roundRes.rows[0];
+
+    // Get ranked evaluations for this round
+    const evalRes = await db.query(
+      `SELECT ev.id, ev.participant_id, ev.is_fully_fixed, ev.time_taken_seconds, ev.unresolved_errors_count, ev.correct_fixes_count, ev.total_score, p.display_name
+       FROM evaluations ev
+       JOIN participants p ON ev.participant_id = p.id
+       WHERE ev.round_id = $1 AND p.status = 'active'
+       ORDER BY
+         ev.is_fully_fixed DESC,
+         CASE WHEN ev.is_fully_fixed THEN ev.time_taken_seconds ELSE 999999 END ASC,
+         ev.unresolved_errors_count ASC,
+         ev.correct_fixes_count DESC,
+         ev.total_score DESC`,
+      [id]
+    );
+
+    let advancingIds = Array.isArray(qualified_participant_ids) ? qualified_participant_ids : [];
+    if (advancingIds.length === 0 && top_n) {
+      const limit = Math.max(1, parseInt(top_n, 10));
+      advancingIds = evalRes.rows.slice(0, limit).map((r) => r.participant_id);
+    }
+
+    if (advancingIds.length === 0) {
+      return error(res, 'Please select at least one advancing team or specify top_n.', 400);
+    }
+
+    // Mark qualified flags in evaluations
+    await db.query(`UPDATE evaluations SET is_qualified = FALSE WHERE round_id = $1`, [id]);
+    await db.query(
+      `UPDATE evaluations SET is_qualified = TRUE WHERE round_id = $1 AND participant_id = ANY($2::uuid[])`,
+      [id, advancingIds]
+    );
+
+    // Ensure advancing participants are not marked eliminated, and optionally eliminate non-advancing active teams
+    await db.query(
+      `UPDATE participants SET is_eliminated = FALSE, eliminated_round = NULL WHERE event_id = $1 AND id = ANY($2::uuid[])`,
+      [round.event_id, advancingIds]
+    );
+
+    if (eliminate_others) {
+      await db.query(
+        `UPDATE participants SET is_eliminated = TRUE, eliminated_round = $1
+         WHERE event_id = $2 AND status = 'active' AND NOT (id = ANY($3::uuid[]))`,
+        [round.round_number, round.event_id, advancingIds]
+      );
+    }
+
+    // Mark current round completed if requested or in evaluation/results
+    if (round.status === 'evaluation' || round.status === 'results') {
+      await db.query(`UPDATE rounds SET status = 'completed', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [id]);
+    }
+
+    await logAudit({
+      eventId: round.event_id,
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      action: 'ROUND_ADVANCEMENT_DECIDED',
+      details: { roundId: id, roundNumber: round.round_number, advancingCount: advancingIds.length, eliminateOthers: eliminate_others }
+    });
+
+    emitToContest(round.event_id, 'round_status_change', { roundId: id, status: 'completed', advancementDecided: true });
+
+    return success(res, {
+      roundId: id,
+      advancing_participant_ids: advancingIds,
+      advancing_count: advancingIds.length
+    }, `Confirmed ${advancingIds.length} team(s) advancing from Round ${round.round_number}.`);
+  } catch (err) {
+    console.error('[Decide Advancement Error]:', err);
+    return error(res, 'Failed to finalize round advancement.', 500, err.message);
   }
 }
 
@@ -260,6 +384,8 @@ async function endRound(req, res) {
 module.exports = {
   getRoundsByEvent,
   createRound,
+  updateRound,
+  decideAdvancement,
   getRoundById,
   startRound,
   pauseRound,

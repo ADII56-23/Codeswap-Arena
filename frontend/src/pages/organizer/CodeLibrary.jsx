@@ -189,9 +189,14 @@ export default function CodeLibrary() {
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="font-mono text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100">
-                    {c.language}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-mono text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100">
+                      {c.language}
+                    </span>
+                    <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                      {(c.original_code || '').split('\n').length} lines
+                    </span>
+                  </div>
                   <span
                     className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded ${
                       c.difficulty === 'easy'
@@ -310,9 +315,14 @@ export default function CodeLibrary() {
 
               {/* Monaco Editor for Original Code */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Original Source Code (Working Algorithm) *
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    Original Source Code (~40 Lines Recommended) *
+                  </label>
+                  <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                    {(formData.original_code || '').split('\n').length} lines
+                  </span>
+                </div>
                 <CodeEditor
                   value={formData.original_code}
                   onChange={(code) => setFormData({ ...formData, original_code: code })}

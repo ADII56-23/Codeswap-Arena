@@ -88,22 +88,27 @@ export default function ContestOverview() {
           <p className="text-xs text-slate-500 mt-1 max-w-2xl">{contest.description}</p>
         </div>
 
-        {/* PIN Management Box */}
-        {contest.visibility === 'private' && (
-          <div className="p-4 rounded-2xl bg-slate-900 text-white shrink-0 font-mono text-center space-y-1.5 border border-slate-800">
-            <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Access PIN</span>
-            <span className="text-xl font-bold text-amber-400 tracking-widest block">
-              {regeneratedPin ? regeneratedPin : '••••••'}
-            </span>
+        {/* Shareable Student Entry Code Box */}
+        <div className="p-4 rounded-2xl bg-slate-900 text-white shrink-0 font-mono text-center space-y-1.5 border border-slate-800 min-w-[200px]">
+          <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+            {contest.visibility === 'private' ? 'Private PIN / Entry Code' : 'Student Entry Code'}
+          </span>
+          <span className="text-xl font-bold text-amber-400 tracking-widest block">
+            {regeneratedPin || contest.contest_code || '••••••'}
+          </span>
+          <p className="text-[10px] text-slate-400 font-sans">
+            Students enter this code + their name to start
+          </p>
+          {contest.visibility === 'private' && (
             <button
               onClick={handleRegeneratePin}
               disabled={isRegenerating}
               className="text-[10px] text-indigo-400 hover:text-indigo-300 font-sans font-semibold underline block mx-auto"
             >
-              {isRegenerating ? 'Regenerating...' : 'Regenerate / View PIN'}
+              {isRegenerating ? 'Regenerating...' : 'Regenerate PIN'}
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Metrics Row */}

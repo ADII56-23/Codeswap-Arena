@@ -12,12 +12,14 @@ async function getAssignments(req, res) {
     if (roundRes.rows.length === 0) return error(res, 'Round not found.', 404);
     const round = roundRes.rows[0];
 
-    // Fetch all active participants in contest + their current round assignment
+    // Fetch active, non-eliminated participants in contest + their current round assignment
     const result = await db.query(
       `SELECT 
         p.id as participant_id,
         p.participant_code,
         p.display_name,
+        p.preferred_language,
+        p.is_eliminated,
         p.status as participant_status,
         ca.id as assignment_id,
         ca.code_block_id,
@@ -29,7 +31,7 @@ async function getAssignments(req, res) {
        FROM participants p
        LEFT JOIN code_assignments ca ON ca.participant_id = p.id AND ca.round_id = $1
        LEFT JOIN code_blocks cb ON ca.code_block_id = cb.id
-       WHERE p.event_id = $2 AND p.status = 'active'
+       WHERE p.event_id = $2 AND p.status = 'active' AND COALESCE(p.is_eliminated, FALSE) = FALSE
        ORDER BY p.participant_code ASC`,
       [id, round.event_id]
     );
@@ -116,12 +118,16 @@ async function autoDistribute(req, res) {
     if (roundRes.rows.length === 0) return error(res, 'Round not found.', 404);
     const eventId = roundRes.rows[0].event_id;
 
-    // Fetch active participants
-    const partsRes = await db.query(`SELECT id FROM participants WHERE event_id = $1 AND status = 'active'`, [eventId]);
+    // Fetch active, qualified (non-eliminated) participants with their chosen language
+    const partsRes = await db.query(
+      `SELECT id, preferred_language FROM participants
+       WHERE event_id = $1 AND status = 'active' AND COALESCE(is_eliminated, FALSE) = FALSE`,
+      [eventId]
+    );
     const participants = partsRes.rows;
 
     // Fetch available challenges
-    const blocksRes = await db.query(`SELECT id FROM code_blocks WHERE event_id = $1`, [eventId]);
+    const blocksRes = await db.query(`SELECT id, language FROM code_blocks WHERE event_id = $1`, [eventId]);
     const blocks = blocksRes.rows;
 
     if (blocks.length === 0) {
@@ -130,18 +136,25 @@ async function autoDistribute(req, res) {
 
     let assignedCount = 0;
     for (let i = 0; i < participants.length; i++) {
-      const block = blocks[i % blocks.length];
+      const p = participants[i];
+      // Prefer blocks matching participant's preferred_language
+      const matchingBlocks = p.preferred_language
+        ? blocks.filter((b) => b.language.toLowerCase() === p.preferred_language.toLowerCase())
+        : [];
+      const pool = matchingBlocks.length > 0 ? matchingBlocks : blocks;
+      const block = pool[i % pool.length];
+
       await db.query(
         `INSERT INTO code_assignments (id, round_id, participant_id, code_block_id)
          VALUES ($1, $2, $3, $4)
          ON CONFLICT (round_id, participant_id)
          DO UPDATE SET code_block_id = EXCLUDED.code_block_id, assigned_at = CURRENT_TIMESTAMP`,
-        [uuidv4(), id, participants[i].id, block.id]
+        [uuidv4(), id, p.id, block.id]
       );
       assignedCount++;
     }
 
-    return success(res, { assignedCount }, `Evenly distributed ${blocks.length} challenges among ${participants.length} participants.`);
+    return success(res, { assignedCount }, `Distributed language-matched challenges among ${participants.length} advancing teams.`);
   } catch (err) {
     console.error('[Auto Distribute Error]:', err);
     return error(res, 'Failed to auto-distribute challenges.', 500, err.message);

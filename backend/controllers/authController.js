@@ -5,6 +5,7 @@ const db = require('../database/db');
 const config = require('../config/config');
 const { success, error } = require('../utils/response');
 const { logAudit } = require('../utils/auditLogger');
+const { findEventByCode, autoAssignForDirectJoin } = require('../utils/contestCode');
 
 function generateToken(payload) {
   return jwt.sign(payload, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
@@ -181,6 +182,7 @@ async function loginParticipant(req, res) {
       eventId: participant.event_id,
       participantCode: participant.participant_code,
       name: participant.display_name,
+      preferredLanguage: participant.preferred_language || null,
       role: 'participant'
     });
 
@@ -197,6 +199,133 @@ async function loginParticipant(req, res) {
   } catch (err) {
     console.error('[Auth Error]:', err);
     return error(res, 'Participant login failed.', 500, err.message);
+  }
+}
+
+// Direct Student / Team Entry: Enter Contest Code + Name + Allowed Language (no password/account required)
+async function directEnterParticipant(req, res) {
+  try {
+    const { code, event_id, display_name, preferred_language } = req.body;
+
+    if (!display_name || !String(display_name).trim()) {
+      return error(res, 'Please enter your name or team name.', 400);
+    }
+
+    let event = null;
+    if (code && String(code).trim()) {
+      event = await findEventByCode(code);
+      if (!event) {
+        return error(res, 'No contest found with that contest code.', 404);
+      }
+    } else if (event_id) {
+      const evRes = await db.query(
+        `SELECT * FROM events WHERE id = $1 AND is_deleted = FALSE AND visibility = 'public'`,
+        [event_id]
+      );
+      if (evRes.rows.length === 0) {
+        return error(res, 'Public contest not found. Please provide a valid contest code.', 404);
+      }
+      event = evRes.rows[0];
+    } else {
+      return error(res, 'Please enter the contest code.', 400);
+    }
+
+    if (event.status === 'archived' || event.status === 'completed') {
+      return error(res, `This contest has already ${event.status}.`, 400);
+    }
+
+    const cleanName = String(display_name).trim();
+    const allowedLangs = Array.isArray(event.allowed_languages) && event.allowed_languages.length > 0
+      ? event.allowed_languages
+      : ['python'];
+
+    let chosenLang = preferred_language ? String(preferred_language).trim().toLowerCase() : allowedLangs[0];
+    if (!allowedLangs.includes(chosenLang)) {
+      return error(res, `Selected language '${chosenLang}' is not enabled for this contest. Choose from: ${allowedLangs.join(', ')}.`, 400);
+    }
+
+    // Check if this name/team already exists in the contest
+    const existingRes = await db.query(
+      `SELECT p.*, e.name as event_name, e.status as event_status, e.visibility
+       FROM participants p
+       JOIN events e ON p.event_id = e.id
+       WHERE p.event_id = $1 AND LOWER(p.display_name) = LOWER($2)
+       LIMIT 1`,
+      [event.id, cleanName]
+    );
+
+    let participant;
+    let isNew = false;
+
+    if (existingRes.rows.length > 0) {
+      participant = existingRes.rows[0];
+      if (participant.status !== 'active') {
+        return error(res, `Your team entry is currently ${participant.status}. Contact the organizer.`, 403);
+      }
+      // Update preferred language if not set yet and no modification submitted
+      if (preferred_language && !participant.preferred_language) {
+        await db.query(`UPDATE participants SET preferred_language = $1 WHERE id = $2`, [chosenLang, participant.id]);
+        participant.preferred_language = chosenLang;
+      }
+    } else {
+      // Check capacity
+      const countRes = await db.query(`SELECT COUNT(*) FROM participants WHERE event_id = $1`, [event.id]);
+      const currentCount = parseInt(countRes.rows[0].count, 10);
+      if (currentCount >= event.max_participants) {
+        return error(res, 'This contest has reached maximum participant capacity.', 400);
+      }
+
+      const pCode = `TEAM${String(currentCount + 1).padStart(3, '0')}`;
+      const pId = uuidv4();
+
+      await db.query(
+        `INSERT INTO participants (id, event_id, participant_code, display_name, preferred_language, access_code_hash, status)
+         VALUES ($1, $2, $3, $4, $5, NULL, 'active')`,
+        [pId, event.id, pCode, cleanName, chosenLang]
+      );
+
+      isNew = true;
+      const insertedRes = await db.query(
+        `SELECT p.*, e.name as event_name, e.status as event_status, e.visibility
+         FROM participants p
+         JOIN events e ON p.event_id = e.id
+         WHERE p.id = $1`,
+        [pId]
+      );
+      participant = insertedRes.rows[0];
+    }
+
+    // Auto-assign ready-made challenge matching preferred language if round is ready
+    await autoAssignForDirectJoin(event.id, participant.id, participant.preferred_language || chosenLang);
+
+    const token = generateToken({
+      id: participant.id,
+      participantId: participant.id,
+      eventId: participant.event_id,
+      participantCode: participant.participant_code,
+      name: participant.display_name,
+      preferredLanguage: participant.preferred_language,
+      role: 'participant'
+    });
+
+    await logAudit({
+      eventId: participant.event_id,
+      actorId: participant.id,
+      actorRole: 'participant',
+      action: isNew ? 'PARTICIPANT_DIRECT_JOINED' : 'PARTICIPANT_DIRECT_RESUMED',
+      details: { display_name: participant.display_name, preferred_language: participant.preferred_language }
+    });
+
+    const { access_code_hash, ...safeParticipant } = participant;
+    return success(
+      res,
+      { token, user: { ...safeParticipant, role: 'participant' }, isNew },
+      isNew ? 'Entered contest successfully!' : 'Welcome back! Resumed your contest session.',
+      isNew ? 201 : 200
+    );
+  } catch (err) {
+    console.error('[Direct Enter Error]:', err);
+    return error(res, 'Failed to enter contest.', 500, err.message);
   }
 }
 
@@ -263,14 +392,15 @@ async function getMe(req, res) {
 
     if (role === 'participant') {
       const result = await db.query(
-        `SELECT p.id, p.event_id, p.participant_code, p.display_name, p.status, e.name as event_name, e.status as event_status
+        `SELECT p.id, p.event_id, p.participant_code, p.display_name, p.preferred_language, p.is_eliminated, p.eliminated_round, p.status, e.name as event_name, e.status as event_status, e.max_errors_per_submission
          FROM participants p
          JOIN events e ON p.event_id = e.id
          WHERE p.id = $1`,
         [id]
       );
       if (result.rows.length === 0) return error(res, 'Participant not found.', 404);
-      return success(res, { user: { ...result.rows[0], role: 'participant' } });
+      const row = result.rows[0];
+      return success(res, { user: { ...row, eventId: row.event_id, participantCode: row.participant_code, name: row.display_name, role: 'participant' } });
     }
 
     if (role === 'admin') {
@@ -293,6 +423,7 @@ module.exports = {
   registerOrganizer,
   loginOrganizer,
   loginParticipant,
+  directEnterParticipant,
   loginAdmin,
   getMe
 };

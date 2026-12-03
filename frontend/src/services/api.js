@@ -32,6 +32,7 @@ export const authApi = {
   loginOrganizer: (data) => api.post('/auth/organizer/login', data),
   registerOrganizer: (data) => api.post('/auth/organizer/register', data),
   loginParticipant: (data) => api.post('/auth/participant/login', data),
+  directEnterParticipant: (data) => api.post('/auth/participant/direct-enter', data),
   loginAdmin: (data) => api.post('/auth/admin/login', data),
   getMe: () => api.get('/auth/me'),
   logout: () => api.post('/auth/logout'),
@@ -42,6 +43,7 @@ export const publicApi = {
   getContest: (id) => api.get(`/public/contests/${id}`),
   joinContest: (id, data) => api.post(`/public/contests/${id}/join`, data),
   verifyPin: (pin) => api.post('/public/verify-pin', { pin }),
+  verifyCode: (code) => api.post('/public/verify-code', { code }),
 };
 
 export const eventApi = {
@@ -78,6 +80,8 @@ export const roundApi = {
   getRounds: (eventId) => api.get(`/events/${eventId}/rounds`),
   getRound: (id) => api.get(`/rounds/${id}`),
   createRound: (eventId, data) => api.post(`/events/${eventId}/rounds`, data),
+  updateRound: (id, data) => api.patch(`/rounds/${id}`, data),
+  decideAdvancement: (id, data) => api.post(`/rounds/${id}/advance`, data),
   startRound: (id) => api.post(`/rounds/${id}/start`),
   pauseRound: (id) => api.post(`/rounds/${id}/pause`),
   resumeRound: (id) => api.post(`/rounds/${id}/resume`),

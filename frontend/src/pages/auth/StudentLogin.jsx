@@ -1,22 +1,113 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { KeyRound, ArrowRight, UserCheck, ShieldCheck, AlertCircle } from 'lucide-react';
+import { publicApi } from '../../services/api';
+import {
+  KeyRound,
+  ArrowRight,
+  UserCheck,
+  ShieldCheck,
+  AlertCircle,
+  Code2,
+  CheckCircle2,
+  Users
+} from 'lucide-react';
 
 export default function StudentLogin() {
   const [searchParams] = useSearchParams();
+  const initialCode = searchParams.get('code') || searchParams.get('pin') || '';
+  const eventIdParam = searchParams.get('event_id');
+
+  // Direct entry mode (default): Contest Code + Name + Language
+  const [entryMode, setEntryMode] = useState(
+    searchParams.get('legacy') === '1' ? 'legacy' : 'direct'
+  );
+
+  // Direct entry state
+  const [contestCode, setContestCode] = useState(initialCode);
+  const [verifiedContest, setVerifiedContest] = useState(null);
+  const [verifyingCode, setVerifyingCode] = useState(false);
+  const [displayName, setDisplayName] = useState('');
+  const [preferredLanguage, setPreferredLanguage] = useState('python');
+
+  // Legacy credential login state
   const [pin, setPin] = useState(searchParams.get('pin') || '');
-  const [participantCode, setParticipantCode] = useState(searchParams.get('code') || '');
+  const [participantCode, setParticipantCode] = useState(searchParams.get('participant_code') || '');
   const [accessCode, setAccessCode] = useState('');
+
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { loginParticipant } = useAuth();
+  const { directEnterParticipant, loginParticipant } = useAuth();
   const navigate = useNavigate();
 
-  const eventIdParam = searchParams.get('event_id');
+  // Verify contest code whenever pre-filled or user clicks verify
+  const checkContestCode = async (codeToCheck) => {
+    const clean = (codeToCheck || contestCode).trim();
+    if (!clean) {
+      setVerifiedContest(null);
+      return;
+    }
+    setVerifyingCode(true);
+    setErrorMsg('');
+    try {
+      const res = await publicApi.verifyCode(clean);
+      if (res.success && res.data?.contest) {
+        const c = res.data.contest;
+        setVerifiedContest(c);
+        if (Array.isArray(c.allowed_languages) && c.allowed_languages.length > 0) {
+          setPreferredLanguage(c.allowed_languages[0]);
+        }
+      }
+    } catch (err) {
+      setVerifiedContest(null);
+      setErrorMsg(err.message || 'Contest code not found.');
+    } finally {
+      setVerifyingCode(false);
+    }
+  };
 
-  const handleSubmit = async (e) => {
+  useEffect(() => {
+    if (initialCode) {
+      checkContestCode(initialCode);
+    } else if (eventIdParam) {
+      publicApi
+        .getContest(eventIdParam)
+        .then((res) => {
+          if (res.success && res.data?.contest) {
+            const c = res.data.contest;
+            setVerifiedContest(c);
+            if (c.contest_code) setContestCode(c.contest_code);
+            if (Array.isArray(c.allowed_languages) && c.allowed_languages.length > 0) {
+              setPreferredLanguage(c.allowed_languages[0]);
+            }
+          }
+        })
+        .catch(() => {});
+    }
+  }, []);
+
+  const handleDirectSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setIsSubmitting(true);
+
+    try {
+      await directEnterParticipant({
+        code: contestCode.trim(),
+        event_id: eventIdParam || undefined,
+        display_name: displayName.trim(),
+        preferred_language: preferredLanguage,
+      });
+      navigate('/student/dashboard');
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to enter contest.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleLegacySubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
     setIsSubmitting(true);
@@ -36,91 +127,210 @@ export default function StudentLogin() {
     }
   };
 
+  const availableLanguages = verifiedContest?.allowed_languages?.length
+    ? verifiedContest.allowed_languages
+    : ['python', 'javascript', 'cpp', 'java', 'c'];
+
   return (
     <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-xl p-8 sm:p-10">
-        <div className="text-center mb-8">
+        <div className="text-center mb-6">
           <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white mx-auto flex items-center justify-center shadow-lg shadow-indigo-600/30 mb-4">
-            <UserCheck className="w-6 h-6" />
+            <Users className="w-6 h-6" />
           </div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Student Contest Entry</h1>
+          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+            {entryMode === 'direct' ? 'Enter Contest Arena' : 'Issued Credential Login'}
+          </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Join your assigned contest using the credentials provided by your organizer
+            {entryMode === 'direct'
+              ? 'Enter the contest code, write your name or team name, pick your language, and start competing!'
+              : 'Sign in with an organizer-issued Participant ID and Access Code'}
           </p>
         </div>
 
         {errorMsg && (
-          <div className="mb-6 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs flex items-center gap-2">
+          <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              Contest PIN (If Private Contest)
-            </label>
-            <div className="relative">
-              <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-              <input
-                type="text"
-                value={pin}
-                onChange={(e) => setPin(e.target.value)}
-                placeholder="6-digit PIN (e.g. 889900)"
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:border-indigo-600 transition-colors uppercase"
-              />
+        {entryMode === 'direct' ? (
+          <form onSubmit={handleDirectSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Contest Code / PIN *
+              </label>
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                  <input
+                    type="text"
+                    required
+                    value={contestCode}
+                    onChange={(e) => {
+                      setContestCode(e.target.value.toUpperCase());
+                      if (verifiedContest) setVerifiedContest(null);
+                    }}
+                    onBlur={() => {
+                      if (contestCode.trim().length >= 4 && !verifiedContest) {
+                        checkContestCode(contestCode);
+                      }
+                    }}
+                    placeholder="e.g. BUG2026 or 889900"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:border-indigo-600 transition-colors uppercase"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => checkContestCode(contestCode)}
+                  disabled={verifyingCode || !contestCode.trim()}
+                  className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold shrink-0"
+                >
+                  {verifyingCode ? '...' : 'Check'}
+                </button>
+              </div>
+              {verifiedContest && (
+                <div className="mt-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <div className="min-w-0">
+                    <span className="font-bold block truncate">{verifiedContest.name}</span>
+                    <span className="text-[11px] text-emerald-700">
+                      {verifiedContest.total_rounds || 4} Rounds • Max {verifiedContest.max_errors_per_submission || 6} errors
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              Participant ID *
-            </label>
-            <div className="relative">
-              <UserCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-              <input
-                type="text"
-                required
-                value={participantCode}
-                onChange={(e) => setParticipantCode(e.target.value)}
-                placeholder="PART001"
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:border-indigo-600 transition-colors uppercase"
-              />
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Your Name / Team Name *
+              </label>
+              <div className="relative">
+                <UserCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                <input
+                  type="text"
+                  required
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="e.g. Team Alpha or Alex Morgan"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-600 transition-colors"
+                />
+              </div>
             </div>
-          </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              Access Code *
-            </label>
-            <div className="relative">
-              <ShieldCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-              <input
-                type="password"
-                required
-                value={accessCode}
-                onChange={(e) => setAccessCode(e.target.value)}
-                placeholder="••••••••"
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:border-indigo-600 transition-colors"
-              />
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Programming Language *
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {availableLanguages.map((lang) => (
+                  <button
+                    type="button"
+                    key={lang}
+                    onClick={() => setPreferredLanguage(lang)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-mono uppercase font-bold border transition-all flex items-center gap-1.5 ${
+                      preferredLanguage === lang
+                        ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
+                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Code2 className="w-3.5 h-3.5" />
+                    {lang}
+                  </button>
+                ))}
+              </div>
             </div>
-            <p className="text-[11px] text-slate-400 mt-1">Example: SWAP2026 or your issued secret code</p>
-          </div>
 
+            <button
+              type="submit"
+              disabled={isSubmitting || !displayName.trim() || (!contestCode.trim() && !eventIdParam)}
+              className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold text-sm shadow-md shadow-indigo-600/30 flex items-center justify-center gap-2 transition-all mt-2"
+            >
+              {isSubmitting ? 'Entering Arena...' : 'Enter Contest Workspace'}
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleLegacySubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Contest PIN (If Private Contest)
+              </label>
+              <div className="relative">
+                <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                <input
+                  type="text"
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value)}
+                  placeholder="6-digit PIN (e.g. 889900)"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:border-indigo-600 transition-colors uppercase"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Participant ID *
+              </label>
+              <div className="relative">
+                <UserCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                <input
+                  type="text"
+                  required
+                  value={participantCode}
+                  onChange={(e) => setParticipantCode(e.target.value)}
+                  placeholder="PART001"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:border-indigo-600 transition-colors uppercase"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Access Code *
+              </label>
+              <div className="relative">
+                <ShieldCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                <input
+                  type="password"
+                  required
+                  value={accessCode}
+                  onChange={(e) => setAccessCode(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:border-indigo-600 transition-colors"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold text-sm shadow-md shadow-indigo-600/30 flex items-center justify-center gap-2 transition-all mt-2"
+            >
+              {isSubmitting ? 'Verifying Credentials...' : 'Enter Contest Workspace'}
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </form>
+        )}
+
+        <div className="mt-6 pt-5 border-t border-slate-100 text-center space-y-2">
           <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold text-sm shadow-md shadow-indigo-600/30 flex items-center justify-center gap-2 transition-all mt-2"
+            type="button"
+            onClick={() => {
+              setErrorMsg('');
+              setEntryMode(entryMode === 'direct' ? 'legacy' : 'direct');
+            }}
+            className="text-xs font-semibold text-slate-500 hover:text-indigo-600 transition-colors"
           >
-            {isSubmitting ? 'Verifying Credentials...' : 'Enter Contest Workspace'}
-            <ArrowRight className="w-4 h-4" />
+            {entryMode === 'direct'
+              ? 'Have an organizer-issued Participant ID & Access Code?'
+              : '← Back to Direct Contest Code & Name Entry'}
           </button>
-        </form>
 
-        <div className="mt-8 pt-6 border-t border-slate-100 text-center">
           <p className="text-xs text-slate-500">
-            Want to browse public competitions?{' '}
+            Browse public competitions:{' '}
             <Link to="/contests" className="font-semibold text-indigo-600 hover:text-indigo-500">
               Contest Discovery
             </Link>

@@ -4,6 +4,7 @@ const { success, error } = require('../utils/response');
 const { runAutomatedEvaluation } = require('../services/evaluationService');
 const { emitToContest, emitToUser } = require('../socket/socketManager');
 const { logAudit } = require('../utils/auditLogger');
+const { analyzeModifications } = require('../utils/codeDiff');
 
 // GET /api/student/my-task (Fetches active assignment or anonymous swapped code)
 async function getMyTask(req, res) {
@@ -11,8 +12,18 @@ async function getMyTask(req, res) {
     const participantId = req.user.id;
     const eventId = req.user.eventId;
 
-    // 1. Get active round for this contest
-    const roundRes = await db.query(
+    // 0. Check participant elimination status
+    const pRes = await db.query(
+      `SELECT p.id, p.display_name, p.preferred_language, p.is_eliminated, p.eliminated_round, e.max_errors_per_submission
+       FROM participants p
+       JOIN events e ON p.event_id = e.id
+       WHERE p.id = $1`,
+      [participantId]
+    );
+    const participantMeta = pRes.rows[0] || {};
+
+    // 1. Get active round for this contest (or latest completed if all done)
+    let roundRes = await db.query(
       `SELECT * FROM rounds 
        WHERE event_id = $1 AND status != 'completed' 
        ORDER BY round_number ASC LIMIT 1`,
@@ -20,10 +31,18 @@ async function getMyTask(req, res) {
     );
 
     if (roundRes.rows.length === 0) {
-      return success(res, { phase: 'idle', message: 'No active round in progress.' });
+      return success(res, { phase: 'idle', participantMeta, message: 'All rounds completed! Check Results & Leaderboard.' });
     }
 
     const round = roundRes.rows[0];
+    if (participantMeta.is_eliminated) {
+      return success(res, {
+        phase: 'eliminated',
+        round,
+        participantMeta,
+        message: `Your team concluded the tournament in Round ${participantMeta.eliminated_round || round.round_number}.`
+      });
+    }
 
     // Compute server remaining seconds
     let serverRemainingSeconds = round.time_remaining_seconds || 0;
@@ -72,8 +91,10 @@ async function getMyTask(req, res) {
         phase: 'bug_introduction',
         round: {
           ...round,
+          max_errors: round.max_errors || participantMeta.max_errors_per_submission || 6,
           server_remaining_seconds: serverRemainingSeconds
         },
+        participantMeta,
         task: {
           assignment_id: assignment.id,
           code_block_id: assignment.code_block_id,
@@ -107,6 +128,7 @@ async function getMyTask(req, res) {
           sa.round_id,
           sa.event_id,
           ms.modified_code,
+          ms.error_count as inserted_errors_count,
           ms.code_block_id,
           cb.title,
           cb.description,
@@ -125,6 +147,7 @@ async function getMyTask(req, res) {
         return success(res, {
           phase: 'unassigned_swap',
           round,
+          participantMeta,
           message: 'No code swap assigned to you in this round.'
         });
       }
@@ -139,7 +162,10 @@ async function getMyTask(req, res) {
 
       // Check if debugging solution already submitted
       const debugSubRes = await db.query(
-        `SELECT * FROM debug_submissions WHERE round_id = $1 AND recipient_participant_id = $2`,
+        `SELECT ds.*, ev.test_cases_passed, ev.total_test_cases, ev.correct_fixes_count, ev.unresolved_errors_count, ev.is_fully_fixed
+         FROM debug_submissions ds
+         LEFT JOIN evaluations ev ON ev.debug_submission_id = ds.id
+         WHERE ds.round_id = $1 AND ds.recipient_participant_id = $2`,
         [round.id, participantId]
       );
 
@@ -147,8 +173,10 @@ async function getMyTask(req, res) {
         phase: 'debugging',
         round: {
           ...round,
+          max_errors: round.max_errors || participantMeta.max_errors_per_submission || 6,
           server_remaining_seconds: serverRemainingSeconds
         },
+        participantMeta,
         task: {
           swap_assignment_id: swapData.swap_assignment_id,
           code_block_id: swapData.code_block_id,
@@ -156,6 +184,7 @@ async function getMyTask(req, res) {
           title: swapData.title,
           description: swapData.description,
           language: swapData.language,
+          inserted_errors_count: swapData.inserted_errors_count || 1,
           received_buggy_code: swapData.modified_code, // SENDER IDENTITY FULLY ANONYMIZED
           input_format: swapData.input_format,
           expected_output: swapData.expected_output,
@@ -169,6 +198,7 @@ async function getMyTask(req, res) {
     return success(res, {
       phase: round.status,
       round,
+      participantMeta,
       message: `Round is currently in ${round.status} phase.`
     });
   } catch (err) {
@@ -207,22 +237,53 @@ async function submitModifiedCode(req, res) {
       }
     }
 
+    // Fetch original code and max error limit
+    const blockRes = await db.query(`SELECT original_code FROM code_blocks WHERE id = $1`, [code_block_id]);
+    if (blockRes.rows.length === 0) return error(res, 'Code challenge not found.', 404);
+    const originalCode = blockRes.rows[0].original_code;
+
+    const eventRes = await db.query(`SELECT max_errors_per_submission FROM events WHERE id = $1`, [eventId]);
+    const maxErrors = round.max_errors || eventRes.rows[0]?.max_errors_per_submission || 6;
+
+    // Analyze diff between original code and modified code
+    const diffAnalysis = analyzeModifications(originalCode, modified_code);
+    if (diffAnalysis.errorCount < 1) {
+      return error(res, 'You must introduce at least 1 intentional error/change before submitting.', 400);
+    }
+    if (diffAnalysis.errorCount > maxErrors) {
+      return error(
+        res,
+        `Too many modifications detected (${diffAnalysis.errorCount} changes). Maximum ${maxErrors} intentional errors/changes are allowed.`,
+        400
+      );
+    }
+
     const subId = uuidv4();
     await db.query(
-      `INSERT INTO modification_submissions (id, round_id, event_id, participant_id, code_block_id, modified_code, submission_time)
-       VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP)
+      `INSERT INTO modification_submissions (id, round_id, event_id, participant_id, code_block_id, modified_code, error_count, changed_lines, submission_time)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP)
        ON CONFLICT (round_id, participant_id)
-       DO UPDATE SET modified_code = EXCLUDED.modified_code, submission_time = CURRENT_TIMESTAMP`,
-      [subId, round_id, eventId, participantId, code_block_id, modified_code]
+       DO UPDATE SET 
+         modified_code = EXCLUDED.modified_code,
+         error_count = EXCLUDED.error_count,
+         changed_lines = EXCLUDED.changed_lines,
+         submission_time = CURRENT_TIMESTAMP`,
+      [subId, round_id, eventId, participantId, code_block_id, modified_code, diffAnalysis.errorCount, JSON.stringify(diffAnalysis.changedLines)]
     );
 
     emitToContest(eventId, 'participant_submitted', {
       roundId: round_id,
       participantId,
-      stage: 'bug_introduction'
+      stage: 'bug_introduction',
+      errorCount: diffAnalysis.errorCount
     });
 
-    return success(res, { submission_id: subId }, 'Buggy code modification submitted successfully!');
+    return success(res, {
+      submission_id: subId,
+      error_count: diffAnalysis.errorCount,
+      max_errors: maxErrors,
+      changed_lines: diffAnalysis.changedLines
+    }, `Buggy code submitted (${diffAnalysis.errorCount}/${maxErrors} changes recorded)!`);
   } catch (err) {
     console.error('[Submit Modified Code Error]:', err);
     return error(res, 'Failed to submit modified code.', 500, err.message);
@@ -249,39 +310,59 @@ async function submitDebuggingSolution(req, res) {
       return error(res, `Debugging submissions are closed. Round status is '${round.status}'.`, 400);
     }
 
-    // Check timer deadline
+    // Calculate elapsed repair time in seconds
+    let timeTakenSeconds = 1;
     if (round.debug_start_time) {
       const now = new Date();
       const elapsed = Math.floor((now - new Date(round.debug_start_time)) / 1000);
-      const totalSeconds = (round.debug_duration_minutes || 30) * 60;
+      const totalSeconds = (round.debug_duration_minutes || 25) * 60;
       if (elapsed > totalSeconds + 15) { // 15s grace period
         return error(res, 'Submission deadline has passed for the Debugging stage.', 403);
       }
+      timeTakenSeconds = Math.max(1, Math.min(elapsed, totalSeconds));
     }
 
+    // Fetch swap & original code info to measure correct fixes vs unresolved errors
+    const swapContextRes = await db.query(
+      `SELECT ms.modified_code, ms.error_count, cb.original_code, cb.language as block_language
+       FROM swap_assignments sa
+       JOIN modification_submissions ms ON sa.modification_submission_id = ms.id
+       JOIN code_blocks cb ON ms.code_block_id = cb.id
+       WHERE sa.id = $1`,
+      [swap_assignment_id]
+    );
+    const swapContext = swapContextRes.rows[0] || {};
+
     const debugSubId = uuidv4();
-    await db.query(
-      `INSERT INTO debug_submissions (id, swap_assignment_id, round_id, event_id, recipient_participant_id, corrected_code, bug_explanation, submission_time)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP)
+    const upsertDebugRes = await db.query(
+      `INSERT INTO debug_submissions (id, swap_assignment_id, round_id, event_id, recipient_participant_id, corrected_code, bug_explanation, time_taken_seconds, submission_time)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP)
        ON CONFLICT (round_id, recipient_participant_id)
        DO UPDATE SET 
          corrected_code = EXCLUDED.corrected_code,
          bug_explanation = EXCLUDED.bug_explanation,
-         submission_time = CURRENT_TIMESTAMP`,
-      [debugSubId, swap_assignment_id, round_id, eventId, participantId, corrected_code, bug_explanation || null]
+         time_taken_seconds = EXCLUDED.time_taken_seconds,
+         submission_time = CURRENT_TIMESTAMP
+       RETURNING id`,
+      [debugSubId, swap_assignment_id, round_id, eventId, participantId, corrected_code, bug_explanation || null, timeTakenSeconds]
     );
+    const actualDebugSubId = upsertDebugRes.rows[0]?.id || debugSubId;
 
-    // Run automated evaluation against hidden test cases in the background
+    // Run automated evaluation against hidden test cases + diff error tracking
     let evalSummary = null;
     try {
       evalSummary = await runAutomatedEvaluation({
-        debugSubmissionId: debugSubId,
+        debugSubmissionId: actualDebugSubId,
         roundId: round_id,
         eventId,
         recipientParticipantId: participantId,
         correctedCode: corrected_code,
+        originalCode: swapContext.original_code,
+        modifiedCode: swapContext.modified_code,
+        totalInsertedErrors: swapContext.error_count || 1,
+        timeTakenSeconds,
         codeBlockId: code_block_id,
-        language: language || 'python'
+        language: language || swapContext.block_language || 'python'
       });
     } catch (evalErr) {
       console.error('[Automated Evaluation Background Error]:', evalErr.message);
@@ -290,11 +371,13 @@ async function submitDebuggingSolution(req, res) {
     emitToContest(eventId, 'participant_submitted', {
       roundId: round_id,
       participantId,
-      stage: 'debugging'
+      stage: 'debugging',
+      timeTakenSeconds
     });
 
     return success(res, {
-      submission_id: debugSubId,
+      submission_id: actualDebugSubId,
+      time_taken_seconds: timeTakenSeconds,
       evaluation: evalSummary
     }, 'Debugging solution submitted and evaluated successfully!');
   } catch (err) {

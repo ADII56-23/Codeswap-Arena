@@ -145,9 +145,9 @@ export default function Navbar() {
               <div className="flex items-center gap-2.5">
                 <Link
                   to="/student/login"
-                  className="px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors"
+                  className="px-3.5 py-1.5 rounded-lg text-sm font-medium text-indigo-300 hover:text-white bg-indigo-950/50 border border-indigo-700/40 hover:bg-indigo-900/60 transition-colors"
                 >
-                  Student Login
+                  Student Entry (Code + Name)
                 </Link>
                 <Link
                   to="/login"

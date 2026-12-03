@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { studentApi, executionApi } from '../../services/api';
+import { analyzeModifications } from '../../utils/codeDiff';
 import CodeEditor from '../../components/CodeEditor';
 import OutputPanel from '../../components/OutputPanel';
 import Timer from '../../components/Timer';
@@ -79,8 +80,25 @@ export default function BugIntroWorkspace() {
     }
   };
 
+  const maxErrors = taskData?.round?.max_errors || taskData?.participantMeta?.max_errors_per_submission || 6;
+
+  const diffStats = useMemo(() => {
+    if (!taskData?.task?.original_code) return { errorCount: 0, changedLines: [], totalLines: 0 };
+    return analyzeModifications(taskData.task.original_code, code);
+  }, [taskData?.task?.original_code, code]);
+
+  const isChangeCountValid = diffStats.errorCount >= 1 && diffStats.errorCount <= maxErrors;
+
   const handleSubmitModifiedCode = async () => {
-    if (!window.confirm('Submit your modified buggy code? Once submitted, your code is recorded for the swap.')) return;
+    if (!isChangeCountValid) {
+      setErrorMsg(
+        diffStats.errorCount === 0
+          ? 'Please insert at least 1 intentional error/change before submitting.'
+          : `You made ${diffStats.errorCount} changes, exceeding the maximum allowed ${maxErrors} intentional errors.`
+      );
+      return;
+    }
+    if (!window.confirm(`Submit your modified code with ${diffStats.errorCount}/${maxErrors} intentional error(s)/change(s)?`)) return;
     setIsSubmitting(true);
     setErrorMsg('');
 
@@ -93,7 +111,7 @@ export default function BugIntroWorkspace() {
 
       if (res.success) {
         setSubmitted(true);
-        alert('Buggy code modification successfully submitted!');
+        alert(res.message || 'Buggy code modification successfully submitted!');
       }
     } catch (err) {
       setErrorMsg(err.message || 'Submission failed.');
@@ -147,7 +165,21 @@ export default function BugIntroWorkspace() {
         </div>
 
         {/* Timer & Submit Controls */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          {/* Live Error Cap Pill */}
+          <div
+            className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 ${
+              diffStats.errorCount > maxErrors
+                ? 'bg-rose-50 border-rose-300 text-rose-700'
+                : diffStats.errorCount >= 1
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                : 'bg-amber-50 border-amber-200 text-amber-700'
+            }`}
+          >
+            <Bug className="w-3.5 h-3.5" />
+            <span>Errors Inserted: {diffStats.errorCount} / {maxErrors} max</span>
+          </div>
+
           <Timer
             initialSeconds={round?.server_remaining_seconds || 0}
             isPaused={Boolean(round?.timer_paused_at)}
@@ -165,8 +197,8 @@ export default function BugIntroWorkspace() {
 
           <button
             onClick={handleSubmitModifiedCode}
-            disabled={isSubmitting || submitted}
-            className={`px-5 py-2 rounded-xl text-white font-bold text-xs shadow-md flex items-center gap-1.5 transition-all ${
+            disabled={isSubmitting || submitted || !isChangeCountValid}
+            className={`px-5 py-2 rounded-xl text-white font-bold text-xs shadow-md flex items-center gap-1.5 transition-all disabled:opacity-50 ${
               submitted
                 ? 'bg-emerald-600 cursor-default'
                 : 'bg-indigo-600 hover:bg-indigo-500 shadow-indigo-600/30'
@@ -201,11 +233,18 @@ export default function BugIntroWorkspace() {
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4 max-h-[calc(100vh-16rem)] overflow-y-auto">
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 block mb-1">
-                Your Objective
+                Your Objective (~{diffStats.totalLines} lines provided)
               </span>
-              <p className="text-xs text-slate-700 leading-relaxed font-sans bg-indigo-50/50 p-3 rounded-xl border border-indigo-100">
-                You have been given the <strong>original, correct working solution</strong> below. Intentionally introduce subtle logic, boundary, or off-by-one bugs. Maintain function names and I/O format so your peer can debug it!
-              </p>
+              <div className="text-xs text-slate-700 leading-relaxed font-sans bg-indigo-50/50 p-3 rounded-xl border border-indigo-100 space-y-1.5">
+                <p>
+                  You have received the <strong>complete ready-made program</strong> — teams do not write the base program. Insert <strong>1 to {maxErrors} intentional, reasonable errors</strong> while keeping function signatures and I/O format intact.
+                </p>
+                {diffStats.errorCount > maxErrors && (
+                  <p className="text-rose-600 font-bold">
+                    Limit exceeded ({diffStats.errorCount}/{maxErrors}): revert extra edits to submit.
+                  </p>
+                )}
+              </div>
             </div>
 
             <div>

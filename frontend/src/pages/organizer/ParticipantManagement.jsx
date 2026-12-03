@@ -190,12 +190,12 @@ export default function ParticipantManagement() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
-                <th className="py-3 px-4">Participant Code</th>
-                <th className="py-3 px-4">Display Name</th>
-                <th className="py-3 px-4">Email</th>
-                <th className="py-3 px-4 text-center">Bug Submissions</th>
-                <th className="py-3 px-4 text-center">Debug Solutions</th>
-                <th className="py-3 px-4 text-center">Total Score</th>
+                <th className="py-3 px-4">Team / ID</th>
+                <th className="py-3 px-4">Name</th>
+                <th className="py-3 px-4 text-center">Language</th>
+                <th className="py-3 px-4 text-center">Bug Subs</th>
+                <th className="py-3 px-4 text-center">Repair Subs</th>
+                <th className="py-3 px-4 text-center">Score</th>
                 <th className="py-3 px-4 text-center">Status</th>
                 <th className="py-3 px-4 text-right pr-6">Action</th>
               </tr>
@@ -215,8 +215,19 @@ export default function ParticipantManagement() {
                         {p.participant_code}
                       </span>
                     </td>
-                    <td className="py-3 px-4 font-semibold text-slate-900">{p.display_name}</td>
-                    <td className="py-3 px-4 text-xs text-slate-500">{p.email || '—'}</td>
+                    <td className="py-3 px-4">
+                      <span className="font-semibold text-slate-900">{p.display_name}</span>
+                      {p.is_eliminated && (
+                        <span className="ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200">
+                          Eliminated R{p.eliminated_round}
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-center">
+                      <span className="font-mono text-xs uppercase font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">
+                        {p.preferred_language || 'any'}
+                      </span>
+                    </td>
                     <td className="py-3 px-4 text-center">
                       <span className="text-xs font-mono font-medium text-slate-700">{p.bug_submissions_count || 0}</span>
                     </td>

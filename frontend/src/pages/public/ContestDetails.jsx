@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { publicApi } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import Loading from '../../components/Loading';
 import { Trophy, Calendar, Users, Code2, ShieldAlert, CheckCircle2, ArrowRight, UserPlus, X } from 'lucide-react';
 
@@ -10,12 +11,11 @@ export default function ContestDetails() {
   const [loading, setLoading] = useState(true);
   const [joinModalOpen, setJoinModalOpen] = useState(false);
   const [displayName, setDisplayName] = useState('');
-  const [email, setEmail] = useState('');
-  const [pin, setPin] = useState('');
-  const [joinResult, setJoinResult] = useState(null);
+  const [preferredLanguage, setPreferredLanguage] = useState('python');
   const [joinError, setJoinError] = useState('');
   const [isJoining, setIsJoining] = useState(false);
 
+  const { directEnterParticipant } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -23,7 +23,11 @@ export default function ContestDetails() {
       try {
         const res = await publicApi.getContest(id);
         if (res.success && res.data?.contest) {
-          setContest(res.data.contest);
+          const c = res.data.contest;
+          setContest(c);
+          if (Array.isArray(c.allowed_languages) && c.allowed_languages.length > 0) {
+            setPreferredLanguage(c.allowed_languages[0]);
+          }
         }
       } catch (err) {
         console.error('Failed to load contest:', err);
@@ -40,17 +44,15 @@ export default function ContestDetails() {
     setIsJoining(true);
 
     try {
-      const res = await publicApi.joinContest(id, {
-        display_name: displayName,
-        email: email || undefined,
-        pin: pin || undefined,
+      await directEnterParticipant({
+        event_id: id,
+        code: contest?.contest_code || undefined,
+        display_name: displayName.trim(),
+        preferred_language: preferredLanguage,
       });
-
-      if (res.success && res.data) {
-        setJoinResult(res.data);
-      }
+      navigate('/student/dashboard');
     } catch (err) {
-      setJoinError(err.message || 'Failed to join contest.');
+      setJoinError(err.message || 'Failed to enter contest.');
     } finally {
       setIsJoining(false);
     }
@@ -160,6 +162,16 @@ export default function ContestDetails() {
             <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Competition Specs</h3>
 
             <div>
+              <span className="text-xs text-slate-400 block mb-1">Contest Code & Format</span>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <span className="font-mono font-bold text-sm px-3 py-1 rounded-lg bg-slate-900 text-indigo-300">
+                  {contest.contest_code || 'PUBLIC'}
+                </span>
+                <span className="text-xs font-semibold text-slate-600">
+                  {contest.total_rounds || 4} Rounds • Max {contest.max_errors_per_submission || 6} Errors
+                </span>
+              </div>
+
               <span className="text-xs text-slate-400 block mb-1">Allowed Languages</span>
               <div className="flex flex-wrap gap-1.5">
                 {allowed_languages.map((l) => (
@@ -206,94 +218,68 @@ export default function ContestDetails() {
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full p-6 sm:p-8 relative animate-in fade-in zoom-in-95 duration-150">
             <button
-              onClick={() => {
-                setJoinModalOpen(false);
-                setJoinResult(null);
-              }}
+              onClick={() => setJoinModalOpen(false)}
               className="absolute top-5 right-5 p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
             >
               <X className="w-5 h-5" />
             </button>
 
-            {!joinResult ? (
-              <>
-                <h3 className="text-xl font-bold text-slate-900 mb-1">Join {name}</h3>
-                <p className="text-xs text-slate-500 mb-6">Enter your details to generate your contest credentials.</p>
+            <h3 className="text-xl font-bold text-slate-900 mb-1">Enter {name}</h3>
+            <p className="text-xs text-slate-500 mb-6">
+              Write your name or team name and pick a programming language to jump straight into the arena.
+            </p>
 
-                {joinError && (
-                  <div className="mb-4 p-3 rounded-xl bg-rose-50 text-rose-600 text-xs border border-rose-200">
-                    {joinError}
-                  </div>
-                )}
-
-                <form onSubmit={handleJoinSubmit} className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      Your Display Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={displayName}
-                      onChange={(e) => setDisplayName(e.target.value)}
-                      placeholder="Alex_Coder99"
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-600"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      Email Address (Optional)
-                    </label>
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="alex@college.edu"
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-600"
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={isJoining || !displayName.trim()}
-                    className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold text-sm shadow-md shadow-indigo-600/30 transition-all mt-2"
-                  >
-                    {isJoining ? 'Registering...' : 'Confirm & Generate Access Code'}
-                  </button>
-                </form>
-              </>
-            ) : (
-              <div className="space-y-4 text-center">
-                <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center">
-                  <CheckCircle2 className="w-6 h-6" />
-                </div>
-                <h3 className="text-lg font-bold text-slate-900">Registration Successful!</h3>
-                <p className="text-xs text-slate-500">
-                  Please save these credentials now. You will need them to enter the competition workspace.
-                </p>
-
-                <div className="bg-slate-900 text-white p-4 rounded-2xl font-mono text-left space-y-2 text-xs border border-slate-800">
-                  <div className="flex justify-between items-center pb-2 border-b border-slate-800">
-                    <span className="text-slate-400">Participant ID:</span>
-                    <span className="text-indigo-400 font-bold text-sm">{joinResult.participant_code}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-slate-400">Access Code:</span>
-                    <span className="text-emerald-400 font-bold text-sm">{joinResult.access_code}</span>
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => {
-                    navigate(`/student/login?code=${joinResult.participant_code}&event_id=${id}`);
-                  }}
-                  className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-md shadow-indigo-600/30 flex items-center justify-center gap-1.5 transition-all mt-2"
-                >
-                  Proceed Directly to Student Login <ArrowRight className="w-4 h-4" />
-                </button>
+            {joinError && (
+              <div className="mb-4 p-3 rounded-xl bg-rose-50 text-rose-600 text-xs border border-rose-200">
+                {joinError}
               </div>
             )}
+
+            <form onSubmit={handleJoinSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Your Name / Team Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="Team Phoenix or Alex"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Choose Programming Language *
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {allowed_languages.map((lang) => (
+                    <button
+                      type="button"
+                      key={lang}
+                      onClick={() => setPreferredLanguage(lang)}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-mono uppercase font-bold border transition-all ${
+                        preferredLanguage === lang
+                          ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
+                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {lang}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isJoining || !displayName.trim()}
+                className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold text-sm shadow-md shadow-indigo-600/30 flex items-center justify-center gap-2 transition-all mt-2"
+              >
+                {isJoining ? 'Entering Arena...' : 'Enter Contest Now'} <ArrowRight className="w-4 h-4" />
+              </button>
+            </form>
           </div>
         </div>
       )}

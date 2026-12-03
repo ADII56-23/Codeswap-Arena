@@ -4,10 +4,19 @@ const db = require('../database/db');
 const { success, error } = require('../utils/response');
 const { logAudit } = require('../utils/auditLogger');
 const { emitToContest } = require('../socket/socketManager');
+const { getRoundScheduleForIndex } = require('../utils/contestCode');
 
-// Helper to generate 6-digit random PIN
+// Helper to generate 6-digit numeric PIN
 function generatePin() {
   return Math.floor(100000 + Math.random() * 900000).toString();
+}
+
+// Helper to generate short shareable contest code for public contests
+function generatePublicContestCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 6; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
+  return code;
 }
 
 // GET /api/events (List contests owned or co-organized by user)
@@ -63,11 +72,12 @@ async function createEvent(req, res) {
       visibility = 'public',
       allowed_languages = ['python', 'javascript', 'cpp', 'java', 'c'],
       max_participants = 100,
+      max_errors_per_submission = 6,
       reg_start,
       reg_end,
       start_time,
       end_time,
-      total_rounds = 1,
+      total_rounds = 4,
       rules,
       scoring_config
     } = req.body;
@@ -79,20 +89,26 @@ async function createEvent(req, res) {
     const eventId = uuidv4();
     let rawPin = null;
     let pinHash = null;
+    let contestCode = null;
 
     if (visibility === 'private') {
       rawPin = generatePin();
       pinHash = await bcrypt.hash(rawPin, 10);
+      contestCode = rawPin;
+    } else {
+      contestCode = generatePublicContestCode();
     }
 
+    const roundsCount = Math.max(1, Math.min(10, parseInt(total_rounds, 10) || 4));
+    const maxErrors = Math.max(1, Math.min(20, parseInt(max_errors_per_submission, 10) || 6));
     const defaultScoring = scoring_config || { test_cases: 60, organizer_review: 20, explanation: 20 };
 
     await db.query(
       `INSERT INTO events (
-        id, organizer_id, name, description, banner_url, visibility, pin_hash,
-        allowed_languages, max_participants, reg_start, reg_end, start_time, end_time,
+        id, organizer_id, name, description, banner_url, visibility, contest_code, pin_hash,
+        allowed_languages, max_participants, max_errors_per_submission, reg_start, reg_end, start_time, end_time,
         total_rounds, rules, scoring_config, status
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, 'upcoming')`,
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, 'upcoming')`,
       [
         eventId,
         req.user.id,
@@ -100,40 +116,56 @@ async function createEvent(req, res) {
         description.trim(),
         banner_url || null,
         visibility,
+        contestCode,
         pinHash,
         allowed_languages,
         parseInt(max_participants, 10) || 100,
+        maxErrors,
         reg_start ? new Date(reg_start) : null,
         reg_end ? new Date(reg_end) : null,
         new Date(start_time),
         new Date(end_time),
-        parseInt(total_rounds, 10) || 1,
+        roundsCount,
         rules || null,
         JSON.stringify(defaultScoring)
       ]
     );
 
-    // Auto-create Round 1 in preparation state
-    const round1Id = uuidv4();
-    await db.query(
-      `INSERT INTO rounds (id, event_id, round_number, round_name, description, bug_intro_duration_minutes, debug_duration_minutes, status, scoring_config)
-       VALUES ($1, $2, 1, 'Round 1: Initial Round', 'Preparation phase for code assignments and bug introduction.', 20, 30, 'preparation', $3)`,
-      [round1Id, eventId, JSON.stringify(defaultScoring)]
-    );
+    // Auto-create all rounds with decreasing time limits
+    for (let rNum = 1; rNum <= roundsCount; rNum++) {
+      const sched = getRoundScheduleForIndex(rNum);
+      await db.query(
+        `INSERT INTO rounds (id, event_id, round_number, round_name, description, bug_intro_duration_minutes, debug_duration_minutes, max_errors, status, scoring_config)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'preparation', $9)`,
+        [
+          uuidv4(),
+          eventId,
+          rNum,
+          sched.name,
+          `Round ${rNum} (${sched.bugMinutes}m bug insertion / ${sched.debugMinutes}m repair, max ${maxErrors} changes).`,
+          sched.bugMinutes,
+          sched.debugMinutes,
+          maxErrors,
+          JSON.stringify(defaultScoring)
+        ]
+      );
+    }
 
     await logAudit({
       eventId,
       actorId: req.user.id,
       actorRole: 'organizer',
       action: 'CONTEST_CREATED',
-      details: { name, visibility }
+      details: { name, visibility, total_rounds: roundsCount }
     });
 
     return success(res, {
       id: eventId,
       name,
       visibility,
-      pin: rawPin, // Provided only once on creation if private
+      contest_code: contestCode,
+      pin: rawPin, // Provided on creation if private
+      total_rounds: roundsCount,
       status: 'upcoming'
     }, 'Contest created successfully.', 201);
   } catch (err) {
@@ -318,8 +350,8 @@ async function regeneratePin(req, res) {
     const pinHash = await bcrypt.hash(newPin, 10);
 
     await db.query(
-      `UPDATE events SET pin_hash = $1, visibility = 'private', updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
-      [pinHash, id]
+      `UPDATE events SET pin_hash = $1, contest_code = $2, visibility = 'private', updated_at = CURRENT_TIMESTAMP WHERE id = $3`,
+      [pinHash, newPin, id]
     );
 
     await logAudit({
@@ -330,7 +362,7 @@ async function regeneratePin(req, res) {
       details: { eventId: id }
     });
 
-    return success(res, { pin: newPin }, 'Contest PIN regenerated successfully.');
+    return success(res, { pin: newPin, contest_code: newPin }, 'Contest PIN regenerated successfully.');
   } catch (err) {
     console.error('[Regenerate PIN Error]:', err);
     return error(res, 'Failed to regenerate PIN.', 500, err.message);

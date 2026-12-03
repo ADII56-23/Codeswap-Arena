@@ -10,22 +10,31 @@ async function getRoundLeaderboard(req, res) {
     if (roundRes.rows.length === 0) return error(res, 'Round not found.', 404);
     const round = roundRes.rows[0];
 
-    // Fetch scores with tie-breaker sorting:
-    // 1. Higher total score
-    // 2. Higher automatic score
-    // 3. More test cases passed
-    // 4. Earlier submission time
+    // Qualification Ranking Priority:
+    // 1. Fully fixed teams first (is_fully_fixed DESC)
+    // 2. Fastest completion time among fully fixed teams (time_taken_seconds ASC)
+    // 3. If incomplete: fewest unresolved errors (unresolved_errors_count ASC)
+    // 4. Most correct fixes (correct_fixes_count DESC)
+    // 5. Higher total score & earlier submission
     const result = await db.query(
       `SELECT 
         p.id as participant_id,
         p.participant_code,
         p.display_name,
+        p.preferred_language,
+        p.is_eliminated,
         ev.automated_score,
         ev.organizer_score,
         ev.explanation_score,
         ev.total_score,
         ev.test_cases_passed,
         ev.total_test_cases,
+        ev.correct_fixes_count,
+        ev.unresolved_errors_count,
+        ev.total_inserted_errors,
+        ev.is_fully_fixed,
+        ev.time_taken_seconds,
+        ev.is_qualified,
         ev.status as evaluation_status,
         ds.submission_time
        FROM participants p
@@ -33,9 +42,11 @@ async function getRoundLeaderboard(req, res) {
        JOIN debug_submissions ds ON ev.debug_submission_id = ds.id
        WHERE p.event_id = $2 AND p.status = 'active'
        ORDER BY 
+         ev.is_fully_fixed DESC,
+         CASE WHEN ev.is_fully_fixed THEN ev.time_taken_seconds ELSE 999999 END ASC,
+         ev.unresolved_errors_count ASC,
+         ev.correct_fixes_count DESC,
          ev.total_score DESC, 
-         ev.automated_score DESC, 
-         ev.test_cases_passed DESC, 
          ds.submission_time ASC`,
       [id, round.event_id]
     );
@@ -71,19 +82,27 @@ async function getEventLeaderboard(req, res) {
         p.id as participant_id,
         p.participant_code,
         p.display_name,
+        p.preferred_language,
+        p.is_eliminated,
         COALESCE(SUM(ev.automated_score), 0)::numeric as total_auto_score,
         COALESCE(SUM(ev.organizer_score + ev.explanation_score), 0)::numeric as total_manual_score,
         COALESCE(SUM(ev.total_score), 0)::numeric as total_score,
         COALESCE(SUM(ev.test_cases_passed), 0)::int as total_tests_passed,
+        COALESCE(SUM(ev.correct_fixes_count), 0)::int as correct_fixes_count,
+        COALESCE(SUM(ev.unresolved_errors_count), 0)::int as unresolved_errors_count,
+        COALESCE(SUM(ev.time_taken_seconds), 0)::int as time_taken_seconds,
+        BOOL_OR(ev.is_fully_fixed) as is_fully_fixed,
+        BOOL_OR(ev.is_qualified) as is_qualified,
         COUNT(ev.id)::int as completed_rounds_count
        FROM participants p
        LEFT JOIN evaluations ev ON ev.participant_id = p.id AND ev.event_id = $1
        WHERE p.event_id = $1 AND p.status = 'active'
-       GROUP BY p.id, p.participant_code, p.display_name
+       GROUP BY p.id, p.participant_code, p.display_name, p.preferred_language, p.is_eliminated
        ORDER BY 
+         COALESCE(p.is_eliminated, FALSE) ASC,
          total_score DESC, 
-         total_auto_score DESC, 
-         total_tests_passed DESC`,
+         unresolved_errors_count ASC,
+         time_taken_seconds ASC`,
       [id]
     );
 

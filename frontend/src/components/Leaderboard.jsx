@@ -48,7 +48,7 @@ export default function Leaderboard({ entries = [], title = 'Contest Leaderboard
             <Trophy className="w-5 h-5 text-amber-500" /> {title}
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Ranked by Total Score, Automated Test Verification, and Speed
+            Fastest completely fixed team advances first; otherwise fewest unresolved errors wins
           </p>
         </div>
 
@@ -71,18 +71,19 @@ export default function Leaderboard({ entries = [], title = 'Contest Leaderboard
           <thead>
             <tr className="bg-slate-50/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200/80">
               <th className="py-3 px-4 w-16 text-center">Rank</th>
-              <th className="py-3 px-4">Participant</th>
-              <th className="py-3 px-4 text-center">ID</th>
-              <th className="py-3 px-4 text-center">Automated (60)</th>
-              <th className="py-3 px-4 text-center">Review & Exp (40)</th>
+              <th className="py-3 px-4">Team / Participant</th>
+              <th className="py-3 px-4 text-center">Lang</th>
+              <th className="py-3 px-4 text-center">Time Taken</th>
+              <th className="py-3 px-4 text-center">Fixes / Unresolved</th>
               <th className="py-3 px-4 text-center">Tests Passed</th>
-              <th className="py-3 px-4 text-right pr-6">Total Marks</th>
+              <th className="py-3 px-4 text-center">Status</th>
+              <th className="py-3 px-4 text-right pr-6">Score</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-sm">
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={7} className="py-12 text-center text-slate-400 text-xs">
+                <td colSpan={8} className="py-12 text-center text-slate-400 text-xs">
                   No scores recorded yet. Results will appear once evaluations are processed.
                 </td>
               </tr>
@@ -98,20 +99,23 @@ export default function Leaderboard({ entries = [], title = 'Contest Leaderboard
                     <div className="flex justify-center">{getRankBadge(row.rank)}</div>
                   </td>
                   <td className="py-3.5 px-4">
-                    <span className="font-semibold text-slate-900">{row.display_name}</span>
+                    <span className="font-semibold text-slate-900 block">{row.display_name}</span>
+                    <span className="font-mono text-[10px] text-slate-400">{row.participant_code}</span>
                   </td>
                   <td className="py-3.5 px-4 text-center">
-                    <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">
-                      {row.participant_code}
+                    <span className="font-mono text-xs uppercase px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold">
+                      {row.preferred_language || 'any'}
                     </span>
                   </td>
-                  <td className="py-3.5 px-4 text-center font-mono font-medium text-slate-700">
-                    {parseFloat(row.automated_score || row.total_auto_score || 0).toFixed(1)}
+                  <td className="py-3.5 px-4 text-center font-mono text-xs font-bold text-slate-700">
+                    {row.time_taken_seconds ? `${Math.floor(row.time_taken_seconds / 60)}m ${row.time_taken_seconds % 60}s` : '—'}
                   </td>
-                  <td className="py-3.5 px-4 text-center font-mono font-medium text-slate-700">
-                    {isRound
-                      ? (parseFloat(row.organizer_score || 0) + parseFloat(row.explanation_score || 0)).toFixed(1)
-                      : parseFloat(row.total_manual_score || 0).toFixed(1)}
+                  <td className="py-3.5 px-4 text-center font-mono text-xs">
+                    <span className="font-bold text-emerald-700">{row.correct_fixes_count ?? 0}</span>
+                    <span className="text-slate-400 mx-1">/</span>
+                    <span className={`font-bold ${(row.unresolved_errors_count ?? 0) === 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                      {row.unresolved_errors_count ?? 0} unres
+                    </span>
                   </td>
                   <td className="py-3.5 px-4 text-center">
                     <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -120,6 +124,25 @@ export default function Leaderboard({ entries = [], title = 'Contest Leaderboard
                         ? `${row.test_cases_passed} / ${row.total_test_cases}`
                         : `${row.total_tests_passed || 0}`}
                     </span>
+                  </td>
+                  <td className="py-3.5 px-4 text-center">
+                    {row.is_qualified ? (
+                      <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                        Qualified
+                      </span>
+                    ) : row.is_eliminated ? (
+                      <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200">
+                        Eliminated
+                      </span>
+                    ) : row.is_fully_fixed ? (
+                      <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        Solved
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500">
+                        Active
+                      </span>
+                    )}
                   </td>
                   <td className="py-3.5 px-4 text-right pr-6">
                     <span className="font-mono font-extrabold text-base text-indigo-600">

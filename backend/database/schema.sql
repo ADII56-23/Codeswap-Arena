@@ -28,14 +28,16 @@ CREATE TABLE IF NOT EXISTS events (
     description TEXT NOT NULL,
     banner_url TEXT,
     visibility VARCHAR(20) NOT NULL CHECK (visibility IN ('public', 'private')),
+    contest_code VARCHAR(20) UNIQUE,
     pin_hash VARCHAR(255),
     allowed_languages TEXT[] DEFAULT '{"c","cpp","java","python","javascript"}',
     max_participants INT DEFAULT 100,
+    max_errors_per_submission INT DEFAULT 6,
     reg_start TIMESTAMP WITH TIME ZONE,
     reg_end TIMESTAMP WITH TIME ZONE,
     start_time TIMESTAMP WITH TIME ZONE NOT NULL,
     end_time TIMESTAMP WITH TIME ZONE NOT NULL,
-    total_rounds INT DEFAULT 1,
+    total_rounds INT DEFAULT 4,
     rules TEXT,
     scoring_config JSONB DEFAULT '{"test_cases": 60, "organizer_review": 20, "explanation": 20}',
     status VARCHAR(30) DEFAULT 'upcoming' CHECK (status IN ('draft', 'upcoming', 'live', 'completed', 'archived')),
@@ -61,8 +63,11 @@ CREATE TABLE IF NOT EXISTS participants (
     participant_code VARCHAR(50) NOT NULL,
     display_name VARCHAR(100) NOT NULL,
     email VARCHAR(255),
-    access_code_hash VARCHAR(255) NOT NULL,
+    preferred_language VARCHAR(50),
+    access_code_hash VARCHAR(255),
     status VARCHAR(30) DEFAULT 'active' CHECK (status IN ('active', 'inactive', 'disqualified')),
+    is_eliminated BOOLEAN DEFAULT FALSE,
+    eliminated_round INT,
     is_registered BOOLEAN DEFAULT TRUE,
     joined_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
@@ -103,8 +108,9 @@ CREATE TABLE IF NOT EXISTS rounds (
     round_number INT NOT NULL,
     round_name VARCHAR(255) NOT NULL,
     description TEXT,
-    bug_intro_duration_minutes INT DEFAULT 20,
-    debug_duration_minutes INT DEFAULT 30,
+    bug_intro_duration_minutes INT DEFAULT 15,
+    debug_duration_minutes INT DEFAULT 25,
+    max_errors INT DEFAULT 6,
     scoring_config JSONB DEFAULT '{"test_cases": 60, "organizer_review": 20, "explanation": 20}',
     status VARCHAR(30) DEFAULT 'preparation' CHECK (status IN ('preparation', 'bug_introduction', 'submission_locked', 'swap_configuration', 'debugging', 'evaluation', 'results', 'completed')),
     bug_intro_start_time TIMESTAMP WITH TIME ZONE,
@@ -133,6 +139,8 @@ CREATE TABLE IF NOT EXISTS modification_submissions (
     participant_id UUID NOT NULL REFERENCES participants(id) ON DELETE RESTRICT,
     code_block_id UUID NOT NULL REFERENCES code_blocks(id) ON DELETE RESTRICT,
     modified_code TEXT NOT NULL,
+    error_count INT DEFAULT 0,
+    changed_lines JSONB DEFAULT '[]',
     submission_time TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     status VARCHAR(20) DEFAULT 'submitted',
     UNIQUE(round_id, participant_id)
@@ -160,6 +168,7 @@ CREATE TABLE IF NOT EXISTS debug_submissions (
     recipient_participant_id UUID NOT NULL REFERENCES participants(id) ON DELETE RESTRICT,
     corrected_code TEXT NOT NULL,
     bug_explanation TEXT,
+    time_taken_seconds INT DEFAULT 0,
     submission_time TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(round_id, recipient_participant_id)
 );
@@ -194,6 +203,12 @@ CREATE TABLE IF NOT EXISTS evaluations (
     total_score DECIMAL(5,2) DEFAULT 0.00,
     test_cases_passed INT DEFAULT 0,
     total_test_cases INT DEFAULT 0,
+    correct_fixes_count INT DEFAULT 0,
+    unresolved_errors_count INT DEFAULT 0,
+    total_inserted_errors INT DEFAULT 0,
+    is_fully_fixed BOOLEAN DEFAULT FALSE,
+    time_taken_seconds INT DEFAULT 0,
+    is_qualified BOOLEAN DEFAULT FALSE,
     organizer_comments TEXT,
     score_adjustment_reason TEXT,
     status VARCHAR(20) DEFAULT 'completed' CHECK (status IN ('pending', 'completed', 'flagged')),
@@ -255,3 +270,21 @@ CREATE INDEX IF NOT EXISTS idx_swap_assignments_round ON swap_assignments(round_
 CREATE INDEX IF NOT EXISTS idx_debug_submissions_round ON debug_submissions(round_id);
 CREATE INDEX IF NOT EXISTS idx_evaluations_event_round ON evaluations(event_id, round_id);
 CREATE INDEX IF NOT EXISTS idx_audit_event ON audit_logs(event_id);
+
+-- Idempotent forward migrations for existing databases
+ALTER TABLE events ADD COLUMN IF NOT EXISTS contest_code VARCHAR(20) UNIQUE;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS max_errors_per_submission INT DEFAULT 6;
+ALTER TABLE participants ADD COLUMN IF NOT EXISTS preferred_language VARCHAR(50);
+ALTER TABLE participants ADD COLUMN IF NOT EXISTS is_eliminated BOOLEAN DEFAULT FALSE;
+ALTER TABLE participants ADD COLUMN IF NOT EXISTS eliminated_round INT;
+ALTER TABLE participants ALTER COLUMN access_code_hash DROP NOT NULL;
+ALTER TABLE rounds ADD COLUMN IF NOT EXISTS max_errors INT DEFAULT 6;
+ALTER TABLE modification_submissions ADD COLUMN IF NOT EXISTS error_count INT DEFAULT 0;
+ALTER TABLE modification_submissions ADD COLUMN IF NOT EXISTS changed_lines JSONB DEFAULT '[]';
+ALTER TABLE debug_submissions ADD COLUMN IF NOT EXISTS time_taken_seconds INT DEFAULT 0;
+ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS correct_fixes_count INT DEFAULT 0;
+ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS unresolved_errors_count INT DEFAULT 0;
+ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS total_inserted_errors INT DEFAULT 0;
+ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS is_fully_fixed BOOLEAN DEFAULT FALSE;
+ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS time_taken_seconds INT DEFAULT 0;
+ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS is_qualified BOOLEAN DEFAULT FALSE;

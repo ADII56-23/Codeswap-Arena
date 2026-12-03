@@ -15,10 +15,13 @@ async function getEvaluationsByEvent(req, res) {
         ev.*,
         p.participant_code,
         p.display_name as participant_name,
+        p.preferred_language,
+        p.is_eliminated,
         r.round_number,
         r.round_name,
         ds.bug_explanation,
         ds.submission_time as debug_submission_time,
+        ms.error_count as sender_error_count,
         cb.title as challenge_title,
         cb.language
       FROM evaluations ev
@@ -37,7 +40,7 @@ async function getEvaluationsByEvent(req, res) {
       queryStr += ` AND ev.round_id = $2`;
     }
 
-    queryStr += ` ORDER BY ev.total_score DESC, ev.test_cases_passed DESC, ds.submission_time ASC`;
+    queryStr += ` ORDER BY ev.is_fully_fixed DESC, CASE WHEN ev.is_fully_fixed THEN ev.time_taken_seconds ELSE 999999 END ASC, ev.unresolved_errors_count ASC, ev.correct_fixes_count DESC, ev.total_score DESC, ds.submission_time ASC`;
 
     const result = await db.query(queryStr, params);
     return success(res, { evaluations: result.rows });
@@ -109,6 +112,10 @@ async function reviewEvaluation(req, res) {
     const {
       organizer_score,
       explanation_score,
+      correct_fixes_count,
+      unresolved_errors_count,
+      is_fully_fixed,
+      is_qualified,
       organizer_comments,
       score_adjustment_reason,
       status = 'completed'
@@ -124,22 +131,34 @@ async function reviewEvaluation(req, res) {
     const autoScore = parseFloat(current.automated_score || 0);
 
     const newTotal = Math.round((autoScore + newOrgScore + newExpScore) * 100) / 100;
+    const newCorrectFixes = correct_fixes_count !== undefined ? parseInt(correct_fixes_count, 10) : current.correct_fixes_count;
+    const newUnresolved = unresolved_errors_count !== undefined ? parseInt(unresolved_errors_count, 10) : current.unresolved_errors_count;
+    const newFullyFixed = is_fully_fixed !== undefined ? Boolean(is_fully_fixed) : (newUnresolved === 0 && current.is_fully_fixed);
+    const newQualified = is_qualified !== undefined ? Boolean(is_qualified) : current.is_qualified;
 
     await db.query(
       `UPDATE evaluations SET
         organizer_score = $1,
         explanation_score = $2,
         total_score = $3,
-        organizer_comments = $4,
-        score_adjustment_reason = $5,
-        status = $6,
-        reviewed_by = $7,
+        correct_fixes_count = $4,
+        unresolved_errors_count = $5,
+        is_fully_fixed = $6,
+        is_qualified = $7,
+        organizer_comments = $8,
+        score_adjustment_reason = $9,
+        status = $10,
+        reviewed_by = $11,
         updated_at = CURRENT_TIMESTAMP
-       WHERE id = $8`,
+       WHERE id = $12`,
       [
         newOrgScore,
         newExpScore,
         newTotal,
+        newCorrectFixes,
+        newUnresolved,
+        newFullyFixed,
+        newQualified,
         organizer_comments || current.organizer_comments,
         score_adjustment_reason || null,
         status,

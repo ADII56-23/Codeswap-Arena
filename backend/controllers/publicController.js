@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');
 const db = require('../database/db');
 const { success, error } = require('../utils/response');
+const { findEventByCode } = require('../utils/contestCode');
 
 // GET /api/public/contests
 async function getPublicContests(req, res) {
@@ -16,8 +17,10 @@ async function getPublicContests(req, res) {
         e.name, 
         e.description, 
         e.banner_url, 
+        e.contest_code,
         e.allowed_languages, 
         e.max_participants, 
+        e.max_errors_per_submission,
         e.start_time, 
         e.end_time, 
         e.total_rounds, 
@@ -81,8 +84,10 @@ async function getPublicContestById(req, res) {
         e.name, 
         e.description, 
         e.banner_url, 
+        e.contest_code,
         e.allowed_languages, 
         e.max_participants, 
+        e.max_errors_per_submission,
         e.start_time, 
         e.end_time, 
         e.total_rounds, 
@@ -170,37 +175,42 @@ async function joinContest(req, res) {
   }
 }
 
-// POST /api/public/verify-pin (To check private PIN and get contest info)
+// POST /api/public/verify-pin (Also alias /verify-code: finds public or private contest by code/PIN)
 async function verifyPin(req, res) {
   try {
-    const { pin } = req.body;
-    if (!pin) return error(res, 'PIN is required.', 400);
+    const rawCode = req.body.pin || req.body.code;
+    if (!rawCode) return error(res, 'Contest code or PIN is required.', 400);
 
-    const allEvents = await db.query(
-      `SELECT e.id, e.name, e.description, e.banner_url, e.allowed_languages, e.status, e.pin_hash,
-              o.full_name as organizer_name
-       FROM events e
-       JOIN organizers o ON e.organizer_id = o.id
-       WHERE e.is_deleted = FALSE AND e.pin_hash IS NOT NULL`
+    const matched = await findEventByCode(rawCode);
+    if (!matched) {
+      return error(res, 'No contest found for that code or PIN.', 404);
+    }
+
+    const countRes = await db.query(
+      `SELECT COUNT(*)::int as cnt FROM participants WHERE event_id = $1 AND status = 'active'`,
+      [matched.id]
     );
 
-    let matched = null;
-    for (const ev of allEvents.rows) {
-      if (await bcrypt.compare(pin.trim(), ev.pin_hash)) {
-        matched = ev;
-        break;
-      }
-    }
+    const { pin_hash, contest_code, ...rest } = matched;
+    const safeContest = {
+      id: rest.id,
+      name: rest.name,
+      description: rest.description,
+      banner_url: rest.banner_url,
+      visibility: rest.visibility,
+      allowed_languages: rest.allowed_languages,
+      max_participants: rest.max_participants,
+      max_errors_per_submission: rest.max_errors_per_submission || 6,
+      total_rounds: rest.total_rounds || 4,
+      status: rest.status,
+      organizer_name: rest.organizer_name,
+      registered_count: countRes.rows[0]?.cnt || 0,
+    };
 
-    if (!matched) {
-      return error(res, 'Invalid contest PIN.', 404);
-    }
-
-    const { pin_hash, ...safeContest } = matched;
-    return success(res, { contest: safeContest }, 'PIN verified successfully.');
+    return success(res, { contest: safeContest }, 'Contest code verified successfully.');
   } catch (err) {
-    console.error('[Verify PIN Error]:', err);
-    return error(res, 'PIN verification failed.', 500, err.message);
+    console.error('[Verify Code Error]:', err);
+    return error(res, 'Contest code verification failed.', 500, err.message);
   }
 }
 

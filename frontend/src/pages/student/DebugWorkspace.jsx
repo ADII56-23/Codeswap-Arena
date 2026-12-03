@@ -143,10 +143,15 @@ export default function DebugWorkspace() {
               <span className="text-xs font-mono font-bold uppercase px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">
                 {task.language}
               </span>
-              <span className="text-xs font-bold text-slate-400">• Round {round?.round_number} Stage 2 (Debug)</span>
+              <span className="text-xs font-bold text-slate-400">• Round {round?.round_number} Stage 2 (Repair)</span>
               <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold">
                 Anonymous ID: {task.anonymous_challenge_id}
               </span>
+              {task.inserted_errors_count && (
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                  {task.inserted_errors_count} Inserted Change(s) to Find
+                </span>
+              )}
             </div>
             <h1 className="text-lg font-bold text-slate-900 mt-0.5">{task.title}</h1>
           </div>
@@ -197,6 +202,25 @@ export default function DebugWorkspace() {
         <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {evalResult && (
+        <div className={`p-4 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-4 ${
+          evalResult.isFullyFixed ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-indigo-50 border-indigo-200 text-indigo-900'
+        }`}>
+          <div className="flex items-center gap-2 font-bold">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            <span>
+              {evalResult.isFullyFixed
+                ? 'All Tests Passed — 0 Unresolved Errors!'
+                : `Submitted (${evalResult.testCasesPassed}/${evalResult.totalTestCases} tests passed • ${evalResult.unresolvedErrorsCount} unresolved error(s))`}
+            </span>
+          </div>
+          <div className="font-mono text-xs flex items-center gap-4">
+            <span>Correct Fixes: <strong>{evalResult.correctFixesCount} / {evalResult.totalInsertedErrors}</strong></span>
+            <span>Time Taken: <strong>{Math.floor((evalResult.timeTakenSeconds || 0) / 60)}m {(evalResult.timeTakenSeconds || 0) % 60}s</strong></span>
+          </div>
         </div>
       )}
 

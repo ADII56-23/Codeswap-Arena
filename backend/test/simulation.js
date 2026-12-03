@@ -117,8 +117,18 @@ async function runSimulation() {
     );
     console.log(`✓ JavaScript execution status: ${jsRun.data.data.status} | Output: "${jsRun.data.data.stdout}"\n`);
 
-    // 7. Multi-Participant Login (10 Participants: PART001 to PART010)
-    console.log('[Step 7] Simulating 10 Enrolled Participants Logging In...');
+    // 7. Direct Student Entry (Contest Code + Name + Language) & Multi-Participant Auth
+    console.log('[Step 7] Testing Direct Student Entry (Code + Name + Language) & Multi-Participant Auth...');
+    const directRes = await axios.post(`${BASE_URL}/auth/participant/direct-enter`, {
+      code: 'BUG2026',
+      display_name: 'Team Phoenix',
+      preferred_language: 'python'
+    });
+    if (!directRes.data.data?.token) {
+      throw new Error('Direct student entry did not return a JWT token!');
+    }
+    console.log(`✓ Direct student entry succeeded: "${directRes.data.data.user.display_name}" (${directRes.data.data.user.preferred_language})`);
+
     for (let i = 1; i <= 10; i++) {
       const pCode = `PART${String(i).padStart(3, '0')}`;
       const partLogin = await axios.post(`${BASE_URL}/auth/participant/login`, {
@@ -133,14 +143,32 @@ async function runSimulation() {
         id: partLogin.data.data.user.id
       });
     }
-    console.log(`✓ All ${participantTokens.length} participants authenticated successfully.\n`);
+    // Include Team Phoenix in round participation as well
+    participantTokens.push({
+      code: directRes.data.data.user.participant_code,
+      name: directRes.data.data.user.display_name,
+      token: directRes.data.data.token,
+      id: directRes.data.data.user.id
+    });
+    console.log(`✓ All ${participantTokens.length} participants/teams authenticated successfully.\n`);
 
-    // 8. Fetch Tasks & Bug Introduction Stage
-    console.log('[Step 8] Participants Fetching Assigned Original Code...');
+    // 8. Verify 4 Rounds with Decreasing Timers & Fetch Tasks
+    console.log('[Step 8] Verifying 4 Decreasing-Timer Rounds & Fetching ~40-Line Original Code...');
     const roundRes = await axios.get(`${BASE_URL}/events/${event1Id}/rounds`, {
       headers: { Authorization: `Bearer ${org1Token}` }
     });
-    const round1 = roundRes.data.data.rounds[0];
+    const rounds = roundRes.data.data.rounds;
+    if (rounds.length < 4) {
+      throw new Error(`Expected 4 rounds, found ${rounds.length}`);
+    }
+    for (let r = 1; r < rounds.length; r++) {
+      if (rounds[r].debug_duration_minutes > rounds[r - 1].debug_duration_minutes) {
+        throw new Error('Round debug durations should be decreasing across rounds!');
+      }
+    }
+    console.log(`✓ Verified ${rounds.length} rounds with decreasing repair timers: ${rounds.map(r => `R${r.round_number}:${r.debug_duration_minutes}m`).join(' -> ')}`);
+
+    const round1 = rounds[0];
     round1Id = round1.id;
 
     for (const p of participantTokens) {
@@ -149,12 +177,49 @@ async function runSimulation() {
       });
       p.task = taskRes.data.data.task;
     }
-    console.log(`✓ All 10 participants received their original challenge specifications.`);
+    console.log(`✓ All ${participantTokens.length} participants received their ~40-line challenge specifications.`);
 
-    // 9. Participants Submit Modified Buggy Code
-    console.log('\n[Step 9] Participants Intentionally Introducing Bugs and Submitting...');
+    // 9. Enforce Max 6 Intentional Errors & Submit Buggy Code
+    console.log('\n[Step 9] Testing Max 6 Errors Cap & Submitting Modified Code...');
+    const firstP = participantTokens[0];
+    // Test 0-change rejection
+    try {
+      await axios.post(
+        `${BASE_URL}/submissions/modify`,
+        {
+          round_id: round1Id,
+          code_block_id: firstP.task.code_block_id,
+          modified_code: firstP.task.original_code
+        },
+        { headers: { Authorization: `Bearer ${firstP.token}` } }
+      );
+      throw new Error('Expected 0-change submission to be rejected!');
+    } catch (err) {
+      if (!err.response || err.response.status !== 400) throw err;
+      console.log('✓ 0-change submission correctly rejected (400).');
+    }
+
+    // Test >6 changes rejection
+    try {
+      const eightChanges = firstP.task.original_code + '\n// err1\n// err2\n// err3\n// err4\n// err5\n// err6\n// err7\n// err8\n';
+      await axios.post(
+        `${BASE_URL}/submissions/modify`,
+        {
+          round_id: round1Id,
+          code_block_id: firstP.task.code_block_id,
+          modified_code: eightChanges
+        },
+        { headers: { Authorization: `Bearer ${firstP.token}` } }
+      );
+      throw new Error('Expected >6 changes submission to be rejected!');
+    } catch (err) {
+      if (!err.response || err.response.status !== 400) throw err;
+      console.log('✓ >6 changes submission correctly rejected (400).');
+    }
+
     for (const p of participantTokens) {
-      const buggyCode = p.task.original_code + '\n# BUG INTRODUCED BY PARTICIPANT: Altering return values\n';
+      const commentMarker = p.task.language === 'python' ? '# BUG_MARKER_1' : '// BUG_MARKER_1';
+      const buggyCode = p.task.original_code + `\n${commentMarker}\n`;
       await axios.post(
         `${BASE_URL}/submissions/modify`,
         {
@@ -165,7 +230,7 @@ async function runSimulation() {
         { headers: { Authorization: `Bearer ${p.token}` } }
       );
     }
-    console.log('✓ All 10 participants submitted their modified buggy programs.');
+    console.log(`✓ All ${participantTokens.length} participants submitted valid modified programs (<= 6 errors).`);
 
     // 10. Organizer Locks Bug Submissions
     console.log('\n[Step 10] Organizer Locking Bug Submissions & Entering Swap Configuration...');
@@ -217,7 +282,8 @@ async function runSimulation() {
     console.log('\n[Step 13] Participants Submitting Debugged Solutions & Automated Test Scoring...');
     for (const p of participantTokens) {
       // Restore clean original code
-      const fixedCode = p.debugTask.received_buggy_code.replace('# BUG INTRODUCED BY PARTICIPANT: Altering return values\n', '');
+      const commentMarker = p.debugTask.language === 'python' ? '# BUG_MARKER_1' : '// BUG_MARKER_1';
+      const fixedCode = p.debugTask.received_buggy_code.replace(`\n${commentMarker}\n`, '');
       const subRes = await axios.post(
         `${BASE_URL}/submissions/debug`,
         {
@@ -264,8 +330,17 @@ async function runSimulation() {
 
     console.log('🏆 ROUND 1 FINAL STANDINGS:');
     leaderboard.forEach(entry => {
-      console.log(`   Rank #${entry.rank}: ${entry.display_name} (${entry.participant_code}) - Total: ${entry.total_score} pts (Auto: ${entry.automated_score}, Tests: ${entry.test_cases_passed}/${entry.total_test_cases})`);
+      console.log(`   Rank #${entry.rank}: ${entry.display_name} (${entry.participant_code}) - Fixed: ${entry.correct_fixes_count}/${entry.total_inserted_errors} | Unresolved: ${entry.unresolved_errors_count} | Time: ${entry.time_taken_seconds}s | Score: ${entry.total_score}`);
     });
+
+    // 16. Organizer Round Advancement Decision
+    console.log('\n[Step 16] Organizer Deciding Advancing Teams (Top 4)...');
+    const advRes = await axios.post(
+      `${BASE_URL}/rounds/${round1Id}/advance`,
+      { top_n: 4, eliminate_others: true },
+      { headers: { Authorization: `Bearer ${org1Token}` } }
+    );
+    console.log(`✓ Advancement confirmed: ${advRes.data.message}`);
 
     console.log('\n================================================================');
     console.log('🎉 ALL 15 PHASES AND SIMULATION CHECKS PASSED WITH 100% SUCCESS!');

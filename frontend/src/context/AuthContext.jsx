@@ -70,6 +70,17 @@ export function AuthProvider({ children }) {
     throw new Error(res.message || 'Participant login failed');
   };
 
+  const directEnterParticipant = async (payload) => {
+    const res = await authApi.directEnterParticipant(payload);
+    if (res.success && res.data?.token) {
+      localStorage.setItem('codeswap_token', res.data.token);
+      setUser(res.data.user);
+      reconnectSocket();
+      return res.data.user;
+    }
+    throw new Error(res.message || 'Failed to enter contest');
+  };
+
   const loginAdmin = async (credentials) => {
     const res = await authApi.loginAdmin(credentials);
     if (res.success && res.data?.token) {
@@ -102,6 +113,7 @@ export function AuthProvider({ children }) {
         loginOrganizer,
         registerOrganizer,
         loginParticipant,
+        directEnterParticipant,
         loginAdmin,
         logout,
       }}

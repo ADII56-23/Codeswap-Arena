@@ -13,6 +13,8 @@ export default function ContestLeaderboard() {
   const [roundEntries, setRoundEntries] = useState([]);
   const [overallEntries, setOverallEntries] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [topN, setTopN] = useState(4);
+  const [advancing, setAdvancing] = useState(false);
 
   // Load rounds
   useEffect(() => {
@@ -33,23 +35,44 @@ export default function ContestLeaderboard() {
     loadRounds();
   }, [eventId]);
 
+  const loadRoundLeaderboard = async () => {
+    if (!selectedRoundId) return;
+    try {
+      const res = await leaderboardApi.getRoundLeaderboard(selectedRoundId);
+      if (res.success && res.data) {
+        setRoundEntries(res.data.leaderboard || []);
+      }
+    } catch (err) {
+      console.error('Failed to load round leaderboard:', err);
+    }
+  };
+
   // Load round leaderboard
   useEffect(() => {
-    async function loadRoundLeaderboard() {
-      if (!selectedRoundId) return;
-      try {
-        const res = await leaderboardApi.getRoundLeaderboard(selectedRoundId);
-        if (res.success && res.data) {
-          setRoundEntries(res.data.leaderboard || []);
-        }
-      } catch (err) {
-        console.error('Failed to load round leaderboard:', err);
-      }
-    }
     if (activeTab === 'round') {
       loadRoundLeaderboard();
     }
   }, [selectedRoundId, activeTab]);
+
+  const handleConfirmAdvancement = async () => {
+    if (!selectedRoundId || roundEntries.length === 0) return;
+    if (!window.confirm(`Advance the top ${topN} team(s) (ranked by fastest complete fix, then fewest unresolved errors) and eliminate the rest?`)) {
+      return;
+    }
+    setAdvancing(true);
+    try {
+      const res = await roundApi.decideAdvancement(selectedRoundId, {
+        top_n: parseInt(topN, 10),
+        eliminate_others: true,
+      });
+      alert(res.message || 'Advancement finalized!');
+      loadRoundLeaderboard();
+    } catch (err) {
+      alert(err.message || 'Failed to confirm advancement.');
+    } finally {
+      setAdvancing(false);
+    }
+  };
 
   // Load overall leaderboard
   useEffect(() => {
@@ -122,6 +145,36 @@ export default function ContestLeaderboard() {
               </option>
             ))}
           </select>
+        </div>
+      )}
+
+      {/* Organizer Round Advancement Decision Card */}
+      {activeTab === 'round' && roundEntries.length > 0 && (
+        <div className="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 className="text-sm font-bold text-indigo-950">Organizer Round Advancement Control</h3>
+            <p className="text-xs text-indigo-800 mt-0.5">
+              Fastest completely fixed team ranks highest; if no team finishes 100%, teams with the fewest unresolved errors advance.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <label className="text-xs font-bold text-indigo-950">Advance Top</label>
+            <input
+              type="number"
+              min={1}
+              max={roundEntries.length}
+              value={topN}
+              onChange={(e) => setTopN(e.target.value)}
+              className="w-16 px-2.5 py-1.5 rounded-xl border border-indigo-300 bg-white text-xs font-mono font-bold text-center"
+            />
+            <button
+              onClick={handleConfirmAdvancement}
+              disabled={advancing}
+              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold shadow-sm transition-all"
+            >
+              {advancing ? 'Processing...' : 'Confirm & Advance Teams'}
+            </button>
+          </div>
         </div>
       )}
 
