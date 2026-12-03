@@ -7,12 +7,7 @@ from fastapi import FastAPI, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
-from typing import List, Optional
-
-try:
-    from ultralytics import YOLO
-except ImportError:
-    YOLO = None
+from typing import Optional
 
 try:
     from textblob import TextBlob
@@ -21,6 +16,7 @@ except ImportError:
 import base64
 import datetime
 import json
+import math
 import os
 import random
 import re
@@ -34,7 +30,7 @@ app = FastAPI()
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -81,8 +77,10 @@ yolo_model = None
 def get_yolo_model():
     global yolo_model
     if yolo_model is None:
-        if YOLO is None:
-            raise RuntimeError("ultralytics package is not installed. Run: pip install ultralytics")
+        try:
+            from ultralytics import YOLO
+        except ImportError as exc:
+            raise RuntimeError("ultralytics package is not installed. Run: pip install ultralytics") from exc
         yolo_model = YOLO("yolov8s.pt")
     return yolo_model
 
@@ -136,11 +134,13 @@ async def upload_video(file: UploadFile = File(...)):
     # 1. Save the uploaded video locally with a sanitized filename
     safe_name = os.path.basename(file.filename or "upload.bin")
     file_path = f"temp_{uuid.uuid4().hex}_{safe_name}"
-    with open(file_path, "wb") as f:
-        f.write(await file.read())
 
     try:
-        if aai is None or "YOUR_ASSEMBLYAI_API_KEY" in aai.settings.api_key:
+        with open(file_path, "wb") as f:
+            f.write(await file.read())
+
+        api_key = (aai.settings.api_key or "") if aai is not None else ""
+        if aai is None or not api_key or "YOUR_ASSEMBLYAI_API_KEY" in api_key:
             raise ValueError("AssemblyAI unavailable or missing API Key")
 
         # 2. Transcribe with Sentiment and Filler word detection
@@ -157,10 +157,10 @@ async def upload_video(file: UploadFile = File(...)):
     except Exception as e:
         print(f"Transcription failed: {e}. Using mock data.")
         results = get_mock_analysis()
-
-    # Cleanup
-    if os.path.exists(file_path):
-        os.remove(file_path)
+    finally:
+        # Cleanup guaranteed even on unexpected read/write errors
+        if os.path.exists(file_path):
+            os.remove(file_path)
     
     return {
         "status": "Success",
@@ -210,7 +210,8 @@ async def analyze_live(payload: LiveAnalyzeRequest):
     words = re.findall(r"[a-zA-Z']+", clean_text.lower())
     fillers = {"um", "uh", "like", "so", "actually"}
     found_fillers = [w for w in words if w in fillers]
-    duration_minutes = max(payload.duration_seconds / 60, 0.01)
+    raw_duration = payload.duration_seconds if math.isfinite(payload.duration_seconds) else 0.0
+    duration_minutes = max(raw_duration / 60, 0.01)
     wpm = len(words) / duration_minutes
 
     # Sentiment Analysis with TextBlob (with lightweight fallback if TextBlob isn't installed)
@@ -284,11 +285,15 @@ async def resume_questions(payload: ResumeQuestionsRequest):
 async def detect_people(payload: DetectPeopleRequest):
     try:
         data = payload.image.split(",", 1)[1] if "," in payload.image else payload.image
+        if not data.strip():
+            return {"count": 0, "label": "person", "boxes": []}
         img_bytes = base64.b64decode(data)
+        if not img_bytes:
+            return {"count": 0, "label": "person", "boxes": []}
         img_array = np.frombuffer(img_bytes, dtype=np.uint8)
         img = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
         if img is None:
-            return {"count": 0, "label": "person"}
+            return {"count": 0, "label": "person", "boxes": []}
 
         model = get_yolo_model()
         results = model(img, classes=[0], verbose=False)
@@ -338,7 +343,11 @@ async def capture_posture(payload: PostureCaptureRequest):
         
         # Decode image
         data = payload.image.split(",", 1)[1] if "," in payload.image else payload.image
+        if not data.strip():
+            return {"status": "Error", "message": "Empty image data"}
         img_bytes = base64.b64decode(data)
+        if not img_bytes:
+            return {"status": "Error", "message": "Empty image data"}
         img_array = np.frombuffer(img_bytes, dtype=np.uint8)
         img = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
         
@@ -347,10 +356,12 @@ async def capture_posture(payload: PostureCaptureRequest):
             
         # Generate filename with timestamp
         timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-        filename = f"{timestamp}_score_{int(payload.score)}.jpg"
+        safe_score = int(payload.score) if math.isfinite(payload.score) else 0
+        filename = f"{timestamp}_score_{safe_score}.jpg"
         filepath = os.path.join(target_dir, filename)
         
-        cv2.imwrite(filepath, img)
+        if not cv2.imwrite(filepath, img):
+            return {"status": "Error", "message": "Failed to save posture image"}
         
         return {"status": "Success", "path": filepath}
     except Exception as e:
@@ -385,7 +396,7 @@ def get_communication_tips(text):
     }
 
     for phrase, suggestion in weak_phrases.items():
-        if f" {phrase} " in f" {text_lower} " or text_lower.startswith(f"{phrase} ") or text_lower.endswith(f" {phrase}"):
+        if re.search(rf"\b{re.escape(phrase)}\b", text_lower):
             tips.append(suggestion)
             if len(tips) >= 2: # Limit to 2 tips per response to avoid overwhelming
                 break
@@ -421,7 +432,7 @@ def build_resume_questions(text, role=None, count=8):
     ]
 
     normalized = (text or "").lower()
-    skills = [k.upper() for k in skill_keywords if k in normalized]
+    skills = [k.upper() for k in skill_keywords if re.search(rf"\b{re.escape(k)}\b", normalized)]
 
     questions = list(base_questions)
     if skills:
@@ -462,7 +473,7 @@ def generate_resume_questions_gemini(text, role=None, count=8):
 
     try:
         model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-        client = genai.Client()
+        client = genai.Client(api_key=api_key)
         role_line = role if role else "Not specified"
         prompt = (
             "You are an interview coach. Generate a list of interview questions that "
