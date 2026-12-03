@@ -3,7 +3,11 @@ require('dotenv').config();
 module.exports = {
   port: process.env.PORT || 5000,
   nodeEnv: process.env.NODE_ENV || 'development',
-  jwtSecret: process.env.JWT_SECRET || 'codeswap_super_secret_jwt_key_2026_production_grade',
+jwtSecret: process.env.JWT_SECRET || (
+  process.env.NODE_ENV === 'production'
+    ? (() => { throw new Error('JWT_SECRET is required in production'); })()
+    : 'local-development-only-secret'
+),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
   judge0: {
