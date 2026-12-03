@@ -68,9 +68,9 @@ export default function StudentDashboard() {
   return (
     <div className="p-6 sm:p-10 max-w-5xl mx-auto space-y-8">
       {/* Welcome Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+      <div className="bg-gradient-to-r from-[#121215] via-[#1a180d] to-[#0e0e11] text-white rounded-3xl p-6 sm:p-8 border border-[#222229] shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-6">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-indigo-400 block mb-1">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#facc15] block mb-1">
             Participant Portal
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
@@ -81,7 +81,7 @@ export default function StudentDashboard() {
             {(user?.preferred_language || taskData?.participantMeta?.preferred_language) && (
               <>
                 {' '}• Language:{' '}
-                <span className="font-mono uppercase font-bold text-indigo-300">
+                <span className="font-mono uppercase font-bold text-[#fde047]">
                   {user?.preferred_language || taskData?.participantMeta?.preferred_language}
                 </span>
               </>
@@ -89,20 +89,20 @@ export default function StudentDashboard() {
           </p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/80 text-center font-mono shrink-0">
-          <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Your Participant ID</span>
-          <span className="text-xl font-extrabold text-indigo-300 block">{user?.participantCode || user?.participant_code}</span>
+        <div className="p-4 rounded-2xl bg-[#0a0a0b] border border-[#27272e] text-center font-mono shrink-0">
+          <span className="text-[10px] text-zinc-500 uppercase tracking-wider block">Your Participant ID</span>
+          <span className="text-xl font-extrabold text-[#fde047] block">{user?.participantCode || user?.participant_code}</span>
         </div>
       </div>
 
       {/* Active Phase Card */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+      <div className="bg-[#121215] rounded-3xl border border-[#27272e] p-6 sm:p-8 shadow-sm space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#1f1f24] pb-5">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
+            <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 block mb-1">
               Active Competition Stage
             </span>
-            <h2 className="text-xl font-bold text-slate-900">
+            <h2 className="text-xl font-bold text-white">
               {round ? `Round ${round.round_number}: ${round.round_name}` : 'Contest Preparation'}
             </h2>
           </div>
@@ -118,23 +118,23 @@ export default function StudentDashboard() {
 
         {/* Phase Conditions */}
         {phase === 'bug_introduction' && (
-          <div className="p-6 rounded-2xl bg-indigo-50/60 border border-indigo-100 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="p-6 rounded-2xl bg-[#1c1a0e]/80 border border-[#facc15]/25 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-1">
-              <div className="flex items-center gap-2 text-indigo-700 font-bold text-base">
-                <Bug className="w-5 h-5 text-indigo-600" /> Stage 1: Intentional Bug Introduction
+              <div className="flex items-center gap-2 text-[#facc15] font-bold text-base">
+                <Bug className="w-5 h-5 text-[#facc15]" /> Stage 1: Intentional Bug Introduction
               </div>
-              <p className="text-xs text-slate-600 max-w-xl leading-relaxed">
+              <p className="text-xs text-zinc-400 max-w-xl leading-relaxed">
                 You have been assigned a working code challenge. Inspect the algorithm, test it, introduce clever non-trivial bugs, and submit your modified program before the countdown expires.
               </p>
               {existingSubmission && (
-                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 mt-2 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" /> You have already submitted modified code for this round.
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 mt-2 bg-emerald-500/15 px-2.5 py-1 rounded-lg border border-emerald-500/30">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400" /> You have already submitted modified code for this round.
                 </div>
               )}
               {!existingSubmission && !taskData?.task?.is_locked && (taskData?.allowed_languages?.length > 0 || taskData?.available_languages?.length > 0) && (
                 <div className="pt-2 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider mr-1">
+                    <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider mr-1">
                       Language:
                     </span>
                     {(taskData.allowed_languages || taskData.available_languages).map((lang) => {
@@ -149,10 +149,10 @@ export default function StudentDashboard() {
                           onClick={() => handleLanguageChange(norm)}
                           className={`px-2.5 py-1 rounded-lg text-[11px] font-mono uppercase font-bold border transition-all ${
                             isSelected
-                              ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
+                              ? 'bg-[#facc15] border-[#facc15] text-black font-bold shadow-sm'
                               : hasQuestion
-                              ? 'bg-white border-slate-200 text-slate-700 hover:border-indigo-400'
-                              : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                              ? 'bg-[#121215] border-[#27272e] text-zinc-300 hover:border-[#facc15]/50'
+                              : 'bg-[#18181c] border-[#27272e] text-zinc-500 cursor-not-allowed'
                           }`}
                           title={hasQuestion ? `Load question in ${norm.toUpperCase()}` : `No question set for ${norm.toUpperCase()}`}
                         >
@@ -162,18 +162,18 @@ export default function StudentDashboard() {
                     })}
                   </div>
                   {taskData?.task?.title && (
-                    <p className="text-[11px] text-indigo-800 font-medium">
+                    <p className="text-[11px] text-[#fde047] font-medium">
                       Assigned Question: <strong>{taskData.task.title}</strong> ({String(taskData.task.language || '').toUpperCase()})
                     </p>
                   )}
-                  {langError && <p className="text-[11px] text-rose-600 font-semibold">{langError}</p>}
+                  {langError && <p className="text-[11px] text-rose-400 font-semibold">{langError}</p>}
                 </div>
               )}
             </div>
 
             <Link
               to="/student/bug-intro"
-              className="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs shadow-md shadow-indigo-600/30 flex items-center justify-center gap-2 shrink-0 transition-all"
+              className="px-6 py-3 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold font-semibold text-xs shadow-md shadow-[#facc15]/15 flex items-center justify-center gap-2 shrink-0 transition-all"
             >
               {existingSubmission ? 'Inspect Submitted Code' : 'Enter Bug Workspace'} <ArrowRight className="w-4 h-4" />
             </Link>
@@ -181,12 +181,12 @@ export default function StudentDashboard() {
         )}
 
         {phase === 'waiting_for_swaps' && (
-          <div className="p-6 rounded-2xl bg-amber-50/60 border border-amber-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="p-6 rounded-2xl bg-[#1c1a0e] border border-[#facc15]/30 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2 text-amber-900 font-bold text-base">
+              <div className="flex items-center gap-2 text-[#fde047] font-bold text-base">
                 <Repeat2 className="w-5 h-5 text-amber-600 animate-spin" /> Stage 2: Anonymous Code Swap in Progress
               </div>
-              <p className="text-xs text-amber-800 mt-1 max-w-xl">
+              <p className="text-xs text-[#facc15]/90 mt-1 max-w-xl">
                 The Bug Introduction stage has closed. Your contest organizer is currently generating and publishing anonymous code swaps. The page will notify you as soon as the Debugging stage begins!
               </p>
             </div>
@@ -194,24 +194,24 @@ export default function StudentDashboard() {
         )}
 
         {phase === 'debugging' && (
-          <div className="p-6 rounded-2xl bg-emerald-50/60 border border-emerald-200 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="p-6 rounded-2xl bg-emerald-950/30 border border-emerald-500/25 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-1">
-              <div className="flex items-center gap-2 text-emerald-900 font-bold text-base">
-                <ShieldCheck className="w-5 h-5 text-emerald-600" /> Stage 3: Peer Code Debugging
+              <div className="flex items-center gap-2 text-emerald-200 font-bold text-base">
+                <ShieldCheck className="w-5 h-5 text-emerald-400" /> Stage 3: Peer Code Debugging
               </div>
-              <p className="text-xs text-emerald-800 max-w-xl leading-relaxed">
+              <p className="text-xs text-emerald-300 max-w-xl leading-relaxed">
                 You have received an anonymous buggy code submission from a fellow competitor. Read the problem requirements, identify the introduced bugs, fix the implementation, and submit your solution!
               </p>
               {existingSubmission && (
-                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 mt-2 bg-white px-2.5 py-1 rounded-lg border border-emerald-200">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Debugging solution submitted!
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 mt-2 bg-[#121215] px-2.5 py-1 rounded-lg border border-emerald-200">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Debugging solution submitted!
                 </div>
               )}
             </div>
 
             <Link
               to="/student/debug"
-              className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-md shadow-emerald-600/30 flex items-center justify-center gap-2 shrink-0 transition-all"
+              className="px-6 py-3 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold font-semibold text-xs shadow-md shadow-[#facc15]/15 flex items-center justify-center gap-2 shrink-0 transition-all"
             >
               {existingSubmission ? 'Inspect Debug Solution' : 'Enter Debugging Workspace'} <ArrowRight className="w-4 h-4" />
             </Link>
@@ -219,13 +219,13 @@ export default function StudentDashboard() {
         )}
 
         {(phase === 'evaluation' || phase === 'results' || phase === 'completed' || phase === 'eliminated' || phase === 'idle') && (
-          <div className="p-6 rounded-2xl bg-purple-50/60 border border-purple-200 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="p-6 rounded-2xl bg-[#141418] border border-[#27272e] flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
-              <div className="flex items-center gap-2 text-purple-900 font-bold text-base">
-                <Trophy className="w-5 h-5 text-purple-600" />{' '}
+              <div className="flex items-center gap-2 text-white font-bold text-base">
+                <Trophy className="w-5 h-5 text-[#facc15]" />{' '}
                 {phase === 'eliminated' ? 'Tournament Round Concluded' : 'Stage 4: Evaluations & Standings'}
               </div>
-              <p className="text-xs text-purple-800 mt-1 max-w-xl">
+              <p className="text-xs text-zinc-300 mt-1 max-w-xl">
                 {phase === 'eliminated'
                   ? taskData?.message
                   : 'Debugging submissions are evaluated by completion speed, unresolved errors, hidden test cases, and organizer verification.'}
@@ -234,7 +234,7 @@ export default function StudentDashboard() {
 
             <Link
               to="/student/results"
-              className="px-6 py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs shadow-md shadow-purple-600/30 flex items-center justify-center gap-2 shrink-0 transition-all"
+              className="px-6 py-3 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold font-semibold text-xs shadow-md shadow-[#facc15]/15 flex items-center justify-center gap-2 shrink-0 transition-all"
             >
               View Results & Leaderboard <ArrowRight className="w-4 h-4" />
             </Link>

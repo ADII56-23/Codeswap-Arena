@@ -59,51 +59,51 @@ export default function ContestOverview() {
   };
 
   if (loading) return <Loading message="Loading contest control center..." />;
-  if (!data?.contest) return <div className="p-8 text-center text-slate-500">Contest not found.</div>;
+  if (!data?.contest) return <div className="p-8 text-center text-zinc-400">Contest not found.</div>;
 
   const { contest, rounds = [], isOwner } = data;
 
   return (
     <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-8">
       {/* Contest Header Banner */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="bg-[#121215] rounded-3xl border border-[#27272e] p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
           <div className="flex items-center gap-2 mb-2">
             {contest.visibility === 'private' ? (
-              <span className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+              <span className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-[#facc15]/15 text-[#facc15] border border-amber-200">
                 <Lock className="w-3 h-3" /> Private Competition
               </span>
             ) : (
-              <span className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-200">
                 <Globe className="w-3 h-3" /> Public Competition
               </span>
             )}
 
-            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 uppercase">
+            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#18181c] text-zinc-300 border border-[#27272e] uppercase">
               {contest.status}
             </span>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">{contest.name}</h1>
-          <p className="text-xs text-slate-500 mt-1 max-w-2xl">{contest.description}</p>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">{contest.name}</h1>
+          <p className="text-xs text-zinc-400 mt-1 max-w-2xl">{contest.description}</p>
         </div>
 
         {/* Shareable Student Entry Code Box */}
-        <div className="p-4 rounded-2xl bg-slate-900 text-white shrink-0 font-mono text-center space-y-1.5 border border-slate-800 min-w-[200px]">
-          <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+        <div className="p-4 rounded-2xl bg-[#121215] text-white border border-[#27272e] shrink-0 font-mono text-center space-y-1.5 border border-[#222229] min-w-[200px]">
+          <span className="text-[10px] text-zinc-500 uppercase tracking-wider block">
             {contest.visibility === 'private' ? 'Private PIN / Entry Code' : 'Student Entry Code'}
           </span>
           <span className="text-xl font-bold text-amber-400 tracking-widest block">
             {regeneratedPin || contest.contest_code || '••••••'}
           </span>
-          <p className="text-[10px] text-slate-400 font-sans">
+          <p className="text-[10px] text-zinc-500 font-sans">
             Students enter this code + their name to start
           </p>
           {contest.visibility === 'private' && (
             <button
               onClick={handleRegeneratePin}
               disabled={isRegenerating}
-              className="text-[10px] text-indigo-400 hover:text-indigo-300 font-sans font-semibold underline block mx-auto"
+              className="text-[10px] text-[#facc15] hover:text-[#fde047] font-sans font-semibold underline block mx-auto"
             >
               {isRegenerating ? 'Regenerating...' : 'Regenerate PIN'}
             </button>
@@ -115,60 +115,60 @@ export default function ContestOverview() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Link
           to={`/organizer/contests/${id}/participants`}
-          className="bg-white p-5 rounded-2xl border border-slate-200 hover:border-indigo-300 shadow-sm transition-all group flex items-center justify-between"
+          className="bg-[#121215] p-5 rounded-2xl border border-[#27272e] hover:border-[#facc15]/40 shadow-sm transition-all group flex items-center justify-between"
         >
           <div>
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Participants</span>
-            <p className="text-2xl font-extrabold text-slate-900 mt-1 group-hover:text-indigo-600 transition-colors">
+            <span className="text-xs font-bold text-zinc-500 uppercase tracking-wider">Participants</span>
+            <p className="text-2xl font-extrabold text-white mt-1 group-hover:text-[#facc15] transition-colors">
               {contest.participant_count || 0} / {contest.max_participants}
             </p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-[#facc15]/15 text-[#facc15] flex items-center justify-center">
             <Users className="w-5 h-5" />
           </div>
         </Link>
 
         <Link
           to={`/organizer/contests/${id}/code-blocks`}
-          className="bg-white p-5 rounded-2xl border border-slate-200 hover:border-indigo-300 shadow-sm transition-all group flex items-center justify-between"
+          className="bg-[#121215] p-5 rounded-2xl border border-[#27272e] hover:border-[#facc15]/40 shadow-sm transition-all group flex items-center justify-between"
         >
           <div>
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Code Library</span>
-            <p className="text-2xl font-extrabold text-slate-900 mt-1 group-hover:text-indigo-600 transition-colors">
+            <span className="text-xs font-bold text-zinc-500 uppercase tracking-wider">Code Library</span>
+            <p className="text-2xl font-extrabold text-white mt-1 group-hover:text-[#facc15] transition-colors">
               {contest.code_block_count || 0} Challenges
             </p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-[#facc15]/15 text-[#facc15] flex items-center justify-center">
             <Code2 className="w-5 h-5" />
           </div>
         </Link>
 
         <Link
           to={`/organizer/contests/${id}/rounds`}
-          className="bg-white p-5 rounded-2xl border border-slate-200 hover:border-indigo-300 shadow-sm transition-all group flex items-center justify-between"
+          className="bg-[#121215] p-5 rounded-2xl border border-[#27272e] hover:border-[#facc15]/40 shadow-sm transition-all group flex items-center justify-between"
         >
           <div>
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Rounds</span>
-            <p className="text-2xl font-extrabold text-slate-900 mt-1 group-hover:text-indigo-600 transition-colors">
+            <span className="text-xs font-bold text-zinc-500 uppercase tracking-wider">Rounds</span>
+            <p className="text-2xl font-extrabold text-white mt-1 group-hover:text-[#facc15] transition-colors">
               {rounds.length} Total
             </p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
             <Layers className="w-5 h-5" />
           </div>
         </Link>
 
         <Link
           to={`/organizer/contests/${id}/co-organizers`}
-          className="bg-white p-5 rounded-2xl border border-slate-200 hover:border-indigo-300 shadow-sm transition-all group flex items-center justify-between"
+          className="bg-[#121215] p-5 rounded-2xl border border-[#27272e] hover:border-[#facc15]/40 shadow-sm transition-all group flex items-center justify-between"
         >
           <div>
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Co-Organizers</span>
-            <p className="text-2xl font-extrabold text-slate-900 mt-1 group-hover:text-indigo-600 transition-colors">
+            <span className="text-xs font-bold text-zinc-500 uppercase tracking-wider">Co-Organizers</span>
+            <p className="text-2xl font-extrabold text-white mt-1 group-hover:text-[#facc15] transition-colors">
               {contest.co_organizer_count || 0} Active
             </p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-[#facc15]/15 text-[#facc15] flex items-center justify-center">
             <Users className="w-5 h-5" />
           </div>
         </Link>
@@ -176,19 +176,19 @@ export default function ContestOverview() {
 
       {/* Core Workflow Hub Cards */}
       <div className="space-y-4">
-        <h2 className="text-lg font-bold text-slate-900">Competition Management Hub</h2>
+        <h2 className="text-lg font-bold text-white">Competition Management Hub</h2>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Swap Manager Highlight Card */}
           <Link
             to={`/organizer/contests/${id}/swaps`}
-            className="md:col-span-2 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-3xl p-6 sm:p-8 border border-indigo-800 shadow-xl hover:shadow-2xl hover:border-indigo-600 transition-all flex flex-col justify-between group"
+            className="md:col-span-2 bg-gradient-to-r from-[#121215] via-[#1a180d] to-[#0e0e11] text-white rounded-3xl p-6 sm:p-8 border border-indigo-800 shadow-xl hover:shadow-2xl hover:border-indigo-600 transition-all flex flex-col justify-between group"
           >
             <div>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-bold uppercase tracking-wider mb-3 border border-indigo-400/30">
-                <Sparkles className="w-3.5 h-3.5 text-indigo-400" /> Core Platform Engine
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#facc15]/100/20 text-[#fde047] text-xs font-bold uppercase tracking-wider mb-3 border border-indigo-400/30">
+                <Sparkles className="w-3.5 h-3.5 text-[#facc15]" /> Core Platform Engine
               </div>
-              <h3 className="text-2xl font-bold group-hover:text-indigo-300 transition-colors">
+              <h3 className="text-2xl font-bold group-hover:text-[#fde047] transition-colors">
                 Manual Anonymous Code Swap Manager
               </h3>
               <p className="text-xs sm:text-sm text-slate-300 mt-2 max-w-xl leading-relaxed">
@@ -196,7 +196,7 @@ export default function ContestOverview() {
               </p>
             </div>
 
-            <div className="mt-6 flex items-center gap-2 text-indigo-400 font-semibold text-xs group-hover:translate-x-1 transition-transform">
+            <div className="mt-6 flex items-center gap-2 text-[#facc15] font-semibold text-xs group-hover:translate-x-1 transition-transform">
               Open Swap Manager <ArrowRight className="w-4 h-4" />
             </div>
           </Link>
@@ -205,41 +205,41 @@ export default function ContestOverview() {
           <div className="flex flex-col gap-4">
             <Link
               to={`/organizer/contests/${id}/assignments`}
-              className="bg-white p-5 rounded-2xl border border-slate-200 hover:border-indigo-300 shadow-sm transition-all flex items-center justify-between group"
+              className="bg-[#121215] p-5 rounded-2xl border border-[#27272e] hover:border-[#facc15]/40 shadow-sm transition-all flex items-center justify-between group"
             >
               <div>
-                <h4 className="text-sm font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">
+                <h4 className="text-sm font-bold text-white group-hover:text-[#facc15] transition-colors">
                   Manual Code Assignments
                 </h4>
-                <p className="text-xs text-slate-500 mt-0.5">Assign original challenges before Round 1</p>
+                <p className="text-xs text-zinc-400 mt-0.5">Assign original challenges before Round 1</p>
               </div>
-              <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-600 group-hover:translate-x-1 transition-all" />
+              <ArrowRight className="w-4 h-4 text-zinc-500 group-hover:text-[#facc15] group-hover:translate-x-1 transition-all" />
             </Link>
 
             <Link
               to={`/organizer/contests/${id}/evaluations`}
-              className="bg-white p-5 rounded-2xl border border-slate-200 hover:border-indigo-300 shadow-sm transition-all flex items-center justify-between group"
+              className="bg-[#121215] p-5 rounded-2xl border border-[#27272e] hover:border-[#facc15]/40 shadow-sm transition-all flex items-center justify-between group"
             >
               <div>
-                <h4 className="text-sm font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">
+                <h4 className="text-sm font-bold text-white group-hover:text-[#facc15] transition-colors">
                   Evaluations & Manual Review
                 </h4>
-                <p className="text-xs text-slate-500 mt-0.5">Automated hidden tests & mark reviews</p>
+                <p className="text-xs text-zinc-400 mt-0.5">Automated hidden tests & mark reviews</p>
               </div>
-              <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-600 group-hover:translate-x-1 transition-all" />
+              <ArrowRight className="w-4 h-4 text-zinc-500 group-hover:text-[#facc15] group-hover:translate-x-1 transition-all" />
             </Link>
 
             <Link
               to={`/organizer/contests/${id}/leaderboard`}
-              className="bg-white p-5 rounded-2xl border border-slate-200 hover:border-indigo-300 shadow-sm transition-all flex items-center justify-between group"
+              className="bg-[#121215] p-5 rounded-2xl border border-[#27272e] hover:border-[#facc15]/40 shadow-sm transition-all flex items-center justify-between group"
             >
               <div>
-                <h4 className="text-sm font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">
+                <h4 className="text-sm font-bold text-white group-hover:text-[#facc15] transition-colors">
                   Live Contest Leaderboard
                 </h4>
-                <p className="text-xs text-slate-500 mt-0.5">Round-wise & overall rankings</p>
+                <p className="text-xs text-zinc-400 mt-0.5">Round-wise & overall rankings</p>
               </div>
-              <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-600 group-hover:translate-x-1 transition-all" />
+              <ArrowRight className="w-4 h-4 text-zinc-500 group-hover:text-[#facc15] group-hover:translate-x-1 transition-all" />
             </Link>
           </div>
         </div>

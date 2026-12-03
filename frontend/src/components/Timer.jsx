@@ -41,25 +41,25 @@ export default function Timer({ initialSeconds = 0, isPaused = false, status = '
   const isCritical = secondsLeft < 60 && secondsLeft > 0;
   const isEnded = secondsLeft === 0;
 
-  let colorClasses = 'bg-slate-800/80 text-white border-slate-700';
+  let colorClasses = 'bg-[#121215] text-zinc-100 border-[#27272e]';
   if (isPaused) {
-    colorClasses = 'bg-amber-950/40 text-amber-300 border-amber-800/50';
+    colorClasses = 'bg-[#facc15]/10 text-[#facc15] border-[#facc15]/30';
   } else if (isCritical) {
     colorClasses = 'bg-rose-950/60 text-rose-300 border-rose-800/80 animate-pulse';
   } else if (isUrgent) {
-    colorClasses = 'bg-amber-950/50 text-amber-300 border-amber-700/60';
+    colorClasses = 'bg-[#facc15]/15 text-[#facc15] border-[#facc15]/40';
   } else if (isEnded) {
-    colorClasses = 'bg-slate-800 text-slate-400 border-slate-700';
+    colorClasses = 'bg-[#121215] text-zinc-500 border-[#27272e]';
   }
 
   return (
     <div className={`inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl border text-sm font-semibold tracking-wider font-mono shadow-sm transition-all ${colorClasses}`}>
       {isPaused ? (
-        <Pause className="w-4 h-4 text-amber-400" />
+        <Pause className="w-4 h-4 text-[#facc15]" />
       ) : isCritical ? (
         <AlertCircle className="w-4 h-4 text-rose-400 animate-bounce" />
       ) : (
-        <Clock className="w-4 h-4 text-indigo-400" />
+        <Clock className="w-4 h-4 text-[#facc15]" />
       )}
 
       <span>{isEnded ? '00:00 - TIME EXPIRED' : formattedTime}</span>

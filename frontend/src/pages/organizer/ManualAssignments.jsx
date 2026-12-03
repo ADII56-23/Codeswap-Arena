@@ -96,8 +96,8 @@ export default function ManualAssignments() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Manual Code Assignments</h1>
-          <p className="text-xs text-slate-500 mt-1">
+          <h1 className="text-2xl font-extrabold text-white tracking-tight">Manual Code Assignments</h1>
+          <p className="text-xs text-zinc-400 mt-1">
             Assign original code challenges to each participant before the Bug Introduction stage starts
           </p>
         </div>
@@ -108,7 +108,7 @@ export default function ManualAssignments() {
             <select
               value={selectedRoundId}
               onChange={(e) => setSelectedRoundId(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white focus:outline-none"
+              className="px-3 py-2 rounded-xl border border-[#27272e] text-xs font-bold bg-[#121215] focus:outline-none"
             >
               {rounds.map((r) => (
                 <option key={r.id} value={r.id}>
@@ -121,15 +121,15 @@ export default function ManualAssignments() {
           <button
             onClick={handleAutoDistribute}
             disabled={saving || availableChallenges.length === 0}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-semibold text-xs shadow-sm transition-all"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#18181c] hover:bg-[#222229] disabled:opacity-50 text-white border border-[#2d2d36] font-semibold text-xs shadow-sm transition-all"
           >
-            <Sparkles className="w-3.5 h-3.5 text-indigo-400" /> Auto-Distribute Evenly
+            <Sparkles className="w-3.5 h-3.5 text-[#facc15]" /> Auto-Distribute Evenly
           </button>
 
           <button
             onClick={handleLockAssignments}
             disabled={!allAssigned}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold text-xs shadow-md shadow-indigo-600/30 transition-all"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#facc15] hover:bg-[#fde047] disabled:opacity-50 text-black font-bold font-semibold text-xs shadow-md shadow-[#facc15]/15 transition-all"
           >
             <Lock className="w-3.5 h-3.5" /> Lock Assignments
           </button>
@@ -137,7 +137,7 @@ export default function ManualAssignments() {
       </div>
 
       {availableChallenges.length === 0 && (
-        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center justify-between">
+        <div className="p-4 rounded-2xl bg-[#facc15]/10 border border-[#facc15]/30 text-[#facc15]/90 text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
             <span>No challenges in this contest's code library yet. You must add challenges before assigning them.</span>
@@ -152,11 +152,11 @@ export default function ManualAssignments() {
       )}
 
       {/* Assignment Matrix Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-[#121215] rounded-2xl border border-[#27272e] shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
+              <tr className="bg-[#0e0e11] text-[11px] font-bold text-zinc-400 uppercase tracking-wider border-b border-[#27272e]">
                 <th className="py-3 px-4">Participant Code</th>
                 <th className="py-3 px-4">Participant Name</th>
                 <th className="py-3 px-4">Assigned Code Challenge</th>
@@ -165,27 +165,27 @@ export default function ManualAssignments() {
                 <th className="py-3 px-4 text-center">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
+            <tbody className="divide-y divide-[#1f1f24] text-sm">
               {assignments.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400 text-xs">
+                  <td colSpan={6} className="py-12 text-center text-zinc-500 text-xs">
                     No participants enrolled in this contest yet. Enroll participants first.
                   </td>
                 </tr>
               ) : (
                 assignments.map((a) => (
-                  <tr key={a.participant_id} className="hover:bg-slate-50/80 transition-colors">
+                  <tr key={a.participant_id} className="hover:bg-[#0e0e11] transition-colors">
                     <td className="py-3 px-4">
-                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-[#18181c] text-zinc-300 border border-[#27272e]">
                         {a.participant_code}
                       </span>
                     </td>
-                    <td className="py-3 px-4 font-semibold text-slate-900">{a.display_name}</td>
+                    <td className="py-3 px-4 font-semibold text-white">{a.display_name}</td>
                     <td className="py-3 px-4">
                       <select
                         value={a.code_block_id || ''}
                         onChange={(e) => handleChallengeChange(a.participant_id, e.target.value)}
-                        className="w-full max-w-xs px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:border-indigo-600 bg-white"
+                        className="w-full max-w-xs px-3 py-1.5 rounded-xl border border-[#27272e] text-xs font-medium focus:outline-none focus:border-[#facc15] bg-[#121215]"
                       >
                         <option value="">-- Select Code Challenge --</option>
                         {availableChallenges.map((ch) => (
@@ -197,7 +197,7 @@ export default function ManualAssignments() {
                     </td>
                     <td className="py-3 px-4 text-center">
                       {a.challenge_language ? (
-                        <span className="font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">
+                        <span className="font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-[#facc15]/15 text-[#facc15] border border-[#facc15]/25">
                           {a.challenge_language}
                         </span>
                       ) : (
@@ -209,10 +209,10 @@ export default function ManualAssignments() {
                         <span
                           className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded ${
                             a.challenge_difficulty === 'easy'
-                              ? 'bg-emerald-50 text-emerald-700'
+                              ? 'bg-emerald-500/15 text-emerald-300'
                               : a.challenge_difficulty === 'medium'
-                              ? 'bg-amber-50 text-amber-700'
-                              : 'bg-rose-50 text-rose-700'
+                              ? 'bg-[#facc15]/15 text-[#facc15]'
+                              : 'bg-rose-500/15 text-rose-300'
                           }`}
                         >
                           {a.challenge_difficulty}
@@ -223,7 +223,7 @@ export default function ManualAssignments() {
                     </td>
                     <td className="py-3 px-4 text-center">
                       {a.code_block_id ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
                           <CheckCircle2 className="w-3.5 h-3.5" /> Assigned
                         </span>
                       ) : (

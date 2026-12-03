@@ -31,13 +31,13 @@ export default function CodeEditor({
   };
 
   return (
-    <div className="flex flex-col rounded-xl overflow-hidden border border-slate-700 bg-slate-900 shadow-xl">
+    <div className="flex flex-col rounded-xl overflow-hidden border border-[#27272e] bg-[#121215] shadow-xl">
       {/* Editor Header Bar */}
-      <div className="flex items-center justify-between px-4 py-2.5 bg-slate-850 border-b border-slate-750 text-slate-300">
+      <div className="flex items-center justify-between px-4 py-2.5 bg-[#0e0e11] border-b border-[#1f1f24] text-zinc-300">
         <div className="flex items-center gap-2.5">
-          <Code className="w-4 h-4 text-indigo-400" />
-          <span className="text-sm font-semibold text-slate-200">{title}</span>
-          <span className="text-xs uppercase font-mono px-2 py-0.5 rounded-full bg-slate-800 text-indigo-300 border border-slate-700">
+          <Code className="w-4 h-4 text-[#facc15]" />
+          <span className="text-sm font-semibold text-zinc-100">{title}</span>
+          <span className="text-xs uppercase font-mono px-2 py-0.5 rounded-full bg-[#18181c] text-[#facc15] border border-[#27272e]">
             {language}
           </span>
           {readOnly && (

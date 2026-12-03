@@ -218,15 +218,15 @@ export default function CodeLibrary() {
     <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Code Challenge Library</h1>
-          <p className="text-xs text-slate-500 mt-1">
+          <h1 className="text-2xl font-extrabold text-white tracking-tight">Code Challenge Library</h1>
+          <p className="text-xs text-zinc-400 mt-1">
             Original code blocks and hidden test cases for participant bug introduction and debugging
           </p>
         </div>
 
         <button
           onClick={openCreateModal}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs shadow-md shadow-indigo-600/30 transition-all shrink-0"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold font-semibold text-xs shadow-md shadow-[#facc15]/15 transition-all shrink-0"
         >
           <Plus className="w-3.5 h-3.5" /> New Code Challenge
         </button>
@@ -235,15 +235,15 @@ export default function CodeLibrary() {
       {/* Challenges Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {challenges.length === 0 ? (
-          <div className="col-span-full bg-white rounded-3xl border border-slate-200 p-12 text-center">
+          <div className="col-span-full bg-[#121215] rounded-3xl border border-[#27272e] p-12 text-center">
             <Code2 className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-            <h3 className="text-sm font-bold text-slate-800">No Challenges in Library</h3>
-            <p className="text-xs text-slate-500 mt-1 mb-4">
+            <h3 className="text-sm font-bold text-zinc-100">No Challenges in Library</h3>
+            <p className="text-xs text-zinc-400 mt-1 mb-4">
               Add your first programming challenge with original code and test cases.
             </p>
             <button
               onClick={openCreateModal}
-              className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold"
+              className="px-4 py-2 rounded-xl bg-[#facc15] text-black font-bold text-xs font-semibold"
             >
               Add Challenge
             </button>
@@ -252,51 +252,51 @@ export default function CodeLibrary() {
           challenges.map((c) => (
             <div
               key={c.id}
-              className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+              className="bg-[#121215] rounded-2xl border border-[#27272e] p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100">
+                    <span className="font-mono text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-[#facc15]/15 text-[#facc15] border border-[#facc15]/25 border border-[#facc15]/20">
                       {c.language}
                     </span>
-                    <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                    <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#18181c] text-zinc-300 border border-[#27272e]">
                       {(c.original_code || '').split('\n').length} lines
                     </span>
                   </div>
                   <span
                     className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded ${
                       c.difficulty === 'easy'
-                        ? 'bg-emerald-50 text-emerald-700'
+                        ? 'bg-emerald-500/15 text-emerald-300'
                         : c.difficulty === 'medium'
-                        ? 'bg-amber-50 text-amber-700'
-                        : 'bg-rose-50 text-rose-700'
+                        ? 'bg-[#facc15]/15 text-[#facc15]'
+                        : 'bg-rose-500/15 text-rose-300'
                     }`}
                   >
                     {c.difficulty}
                   </span>
                 </div>
 
-                <h3 className="text-base font-bold text-slate-900 line-clamp-1 mb-1">{c.title}</h3>
-                <p className="text-xs text-slate-500 line-clamp-3 mb-4 leading-relaxed">{c.description}</p>
+                <h3 className="text-base font-bold text-white line-clamp-1 mb-1">{c.title}</h3>
+                <p className="text-xs text-zinc-400 line-clamp-3 mb-4 leading-relaxed">{c.description}</p>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                <span className="text-[11px] text-slate-500">
-                  <strong className="text-slate-800">{c.total_test_cases || 0}</strong> Test Cases ({c.hidden_test_cases || 0} hidden)
+              <div className="pt-3 border-t border-[#1f1f24] flex items-center justify-between">
+                <span className="text-[11px] text-zinc-400">
+                  <strong className="text-zinc-100">{c.total_test_cases || 0}</strong> Test Cases ({c.hidden_test_cases || 0} hidden)
                 </span>
 
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() => openEditModal(c)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
+                    className="p-1.5 rounded-lg text-zinc-500 hover:text-[#facc15] hover:bg-[#facc15]/10 transition-colors"
                     title="Edit Challenge"
                   >
                     <Edit3 className="w-4 h-4" />
                   </button>
                   <button
                     onClick={() => handleDelete(c.id)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                    className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/15 transition-colors"
                     title="Delete Challenge"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -311,23 +311,23 @@ export default function CodeLibrary() {
       {/* Add / Edit Challenge Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-4xl w-full p-6 sm:p-8 relative max-h-[90vh] flex flex-col">
+          <div className="bg-[#121215] rounded-3xl border border-[#27272e] shadow-2xl max-w-4xl w-full p-6 sm:p-8 relative max-h-[90vh] flex flex-col">
             <button
               onClick={() => setModalOpen(false)}
-              className="absolute top-5 right-5 p-1 rounded-lg text-slate-400 hover:text-slate-600"
+              className="absolute top-5 right-5 p-1 rounded-lg text-zinc-500 hover:text-zinc-400"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-lg font-bold text-slate-900 mb-1">
+            <h3 className="text-lg font-bold text-white mb-1">
               {editingBlock ? 'Edit Code Challenge' : 'New Code Challenge'}
             </h3>
-            <p className="text-xs text-slate-500 mb-4">
+            <p className="text-xs text-zinc-400 mb-4">
               Enter original source code and configure public & hidden test cases for automated scoring.
             </p>
 
             {errorMsg && (
-              <div className="mb-4 p-3 rounded-xl bg-rose-50 text-rose-600 text-xs border border-rose-200">
+              <div className="mb-4 p-3 rounded-xl bg-rose-500/15 text-rose-300 text-xs border border-rose-200">
                 {errorMsg}
               </div>
             )}
@@ -335,7 +335,7 @@ export default function CodeLibrary() {
             <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto space-y-4 pr-1">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1">
                     Challenge Title *
                   </label>
                   <input
@@ -344,18 +344,18 @@ export default function CodeLibrary() {
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                     placeholder="e.g. Reverse Linked List in Pairs"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-indigo-600"
+                    className="w-full px-3 py-2 rounded-xl border border-[#27272e] text-xs focus:outline-none focus:border-[#facc15]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1">
                     Language *
                   </label>
                   <select
                     value={formData.language}
                     onChange={(e) => handleLanguageSwitch(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono uppercase focus:outline-none focus:border-indigo-600"
+                    className="w-full px-3 py-2 rounded-xl border border-[#27272e] text-xs font-mono uppercase focus:outline-none focus:border-[#facc15]"
                   >
                     {LANGUAGES.map((l) => (
                       <option key={l.id} value={l.id}>{l.label}</option>
@@ -365,7 +365,7 @@ export default function CodeLibrary() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1">
                   Problem Description *
                 </label>
                 <textarea
@@ -374,14 +374,14 @@ export default function CodeLibrary() {
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   placeholder="Detail the algorithm, constraints, and instructions..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-indigo-600 resize-none font-sans"
+                  className="w-full px-3 py-2 rounded-xl border border-[#27272e] text-xs focus:outline-none focus:border-[#facc15] resize-none font-sans"
                 />
               </div>
 
               {/* Monaco Editor for Original Code */}
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider">
                     Original Source Code (~40 Lines Recommended) *
                   </label>
                   <div className="flex items-center gap-1.5">
@@ -397,10 +397,10 @@ export default function CodeLibrary() {
                               onClick={() => handleLanguageSwitch(l.id)}
                               className={`px-2 py-0.5 rounded-lg text-[10px] font-mono uppercase font-bold border transition-all ${
                                 isCurrent
-                                  ? 'bg-indigo-600 text-white border-indigo-600'
+                                  ? 'bg-[#facc15] text-black font-bold border-indigo-600'
                                   : hasCustom
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                                  : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
+                                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-300'
+                                  : 'bg-[#0e0e11] text-zinc-400 border-[#27272e] hover:bg-[#18181c]'
                               }`}
                               title={hasCustom ? `${l.label} code added` : `Switch editor to ${l.label}`}
                             >
@@ -410,7 +410,7 @@ export default function CodeLibrary() {
                         })}
                       </div>
                     )}
-                    <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                    <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-[#18181c] text-zinc-300 border border-[#27272e]">
                       {(formData.original_code || '').split('\n').length} lines
                     </span>
                   </div>
@@ -427,13 +427,13 @@ export default function CodeLibrary() {
               {/* Test Cases Manager */}
               <div className="space-y-3 pt-2">
                 <div className="flex items-center justify-between">
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider">
                     Automated Test Cases
                   </label>
                   <button
                     type="button"
                     onClick={handleAddTestCase}
-                    className="text-xs font-semibold text-indigo-600 hover:text-indigo-500 flex items-center gap-1"
+                    className="text-xs font-semibold text-[#facc15] hover:text-[#facc15] flex items-center gap-1"
                   >
                     <Plus className="w-3.5 h-3.5" /> Add Test Case
                   </button>
@@ -441,16 +441,16 @@ export default function CodeLibrary() {
 
                 <div className="space-y-3">
                   {formData.test_cases.map((tc, idx) => (
-                    <div key={idx} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+                    <div key={idx} className="p-3.5 rounded-xl border border-[#27272e] bg-[#0e0e11] space-y-2">
                       <div className="flex items-center justify-between text-xs font-bold">
-                        <span className="text-slate-700">Test Case #{idx + 1}</span>
+                        <span className="text-zinc-300">Test Case #{idx + 1}</span>
                         <div className="flex items-center gap-3">
-                          <label className="flex items-center gap-1.5 cursor-pointer text-slate-600">
+                          <label className="flex items-center gap-1.5 cursor-pointer text-zinc-400">
                             <input
                               type="checkbox"
                               checked={tc.is_hidden}
                               onChange={(e) => handleTestCaseChange(idx, 'is_hidden', e.target.checked)}
-                              className="rounded text-indigo-600"
+                              className="rounded text-[#facc15]"
                             />
                             <Shield className="w-3 h-3 text-amber-500" /> Hidden Test
                           </label>
@@ -458,7 +458,7 @@ export default function CodeLibrary() {
                             <button
                               type="button"
                               onClick={() => handleRemoveTestCase(idx)}
-                              className="text-slate-400 hover:text-rose-600"
+                              className="text-zinc-500 hover:text-rose-400"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -468,23 +468,23 @@ export default function CodeLibrary() {
 
                       <div className="grid grid-cols-2 gap-2 text-xs font-mono">
                         <div>
-                          <span className="text-[10px] text-slate-400 font-sans block mb-0.5">Standard Input:</span>
+                          <span className="text-[10px] text-zinc-500 font-sans block mb-0.5">Standard Input:</span>
                           <textarea
                             rows={2}
                             value={tc.input_data}
                             onChange={(e) => handleTestCaseChange(idx, 'input_data', e.target.value)}
                             placeholder="Input stdin..."
-                            className="w-full p-2 rounded-lg border border-slate-200 bg-white resize-none text-xs"
+                            className="w-full p-2 rounded-lg border border-[#27272e] bg-[#121215] resize-none text-xs"
                           />
                         </div>
                         <div>
-                          <span className="text-[10px] text-slate-400 font-sans block mb-0.5">Expected Output:</span>
+                          <span className="text-[10px] text-zinc-500 font-sans block mb-0.5">Expected Output:</span>
                           <textarea
                             rows={2}
                             value={tc.expected_output}
                             onChange={(e) => handleTestCaseChange(idx, 'expected_output', e.target.value)}
                             placeholder="Expected stdout..."
-                            className="w-full p-2 rounded-lg border border-slate-200 bg-white resize-none text-xs"
+                            className="w-full p-2 rounded-lg border border-[#27272e] bg-[#121215] resize-none text-xs"
                           />
                         </div>
                       </div>
@@ -493,18 +493,18 @@ export default function CodeLibrary() {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
+              <div className="flex justify-end gap-2 pt-4 border-t border-[#1f1f24]">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"
+                  className="px-4 py-2 rounded-xl bg-[#18181c] hover:bg-[#222229] text-zinc-200 border border-[#27272e] text-xs font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-6 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-600/30"
+                  className="px-6 py-2 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold text-xs font-semibold shadow-md shadow-[#facc15]/15"
                 >
                   {isSubmitting ? 'Saving...' : 'Save Challenge to Library'}
                 </button>

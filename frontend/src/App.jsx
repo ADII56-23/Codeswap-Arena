@@ -49,11 +49,11 @@ import AdminSettings from './pages/admin/AdminSettings';
 // Layout with Navbar and Sidebar for portal areas
 function PortalLayout() {
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50">
+    <div className="flex flex-col min-h-screen bg-[#0a0a0b] text-zinc-100">
       <Navbar />
       <div className="flex flex-1">
         <Sidebar />
-        <main className="flex-1 overflow-x-hidden">
+        <main className="flex-1 overflow-x-hidden bg-[#0a0a0b]">
           <Outlet />
         </main>
       </div>
@@ -65,9 +65,9 @@ function PortalLayout() {
 // Simple Public Layout with Navbar
 function PublicLayout() {
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50">
+    <div className="flex flex-col min-h-screen bg-[#0a0a0b] text-zinc-100">
       <Navbar />
-      <main className="flex-1">
+      <main className="flex-1 bg-[#0a0a0b]">
         <Outlet />
       </main>
       <Footer />

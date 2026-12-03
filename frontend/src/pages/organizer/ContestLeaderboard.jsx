@@ -100,20 +100,20 @@ export default function ContestLeaderboard() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Competition Leaderboard</h1>
-          <p className="text-xs text-slate-500 mt-1">
+          <h1 className="text-2xl font-extrabold text-white tracking-tight">Competition Leaderboard</h1>
+          <p className="text-xs text-zinc-400 mt-1">
             Real-time standings based on automated hidden tests, debugging speed, and manual marks
           </p>
         </div>
 
         {/* Tab switch */}
-        <div className="flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-2xl">
+        <div className="flex items-center gap-1.5 bg-[#18181c] p-1.5 rounded-2xl">
           <button
             onClick={() => setActiveTab('round')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
               activeTab === 'round'
-                ? 'bg-white text-indigo-600 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#121215] text-[#facc15] shadow-sm'
+                : 'text-zinc-400 hover:text-white'
             }`}
           >
             Round Standings
@@ -122,8 +122,8 @@ export default function ContestLeaderboard() {
             onClick={() => setActiveTab('overall')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
               activeTab === 'overall'
-                ? 'bg-white text-indigo-600 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#121215] text-[#facc15] shadow-sm'
+                : 'text-zinc-400 hover:text-white'
             }`}
           >
             Overall Contest Standings
@@ -133,11 +133,11 @@ export default function ContestLeaderboard() {
 
       {activeTab === 'round' && rounds.length > 1 && (
         <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-slate-500">Select Round:</span>
+          <span className="text-xs font-bold text-zinc-400">Select Round:</span>
           <select
             value={selectedRoundId}
             onChange={(e) => setSelectedRoundId(e.target.value)}
-            className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-white focus:outline-none"
+            className="px-3 py-1.5 rounded-xl border border-[#27272e] text-xs font-bold bg-[#121215] focus:outline-none"
           >
             {rounds.map((r) => (
               <option key={r.id} value={r.id}>
@@ -150,27 +150,27 @@ export default function ContestLeaderboard() {
 
       {/* Organizer Round Advancement Decision Card */}
       {activeTab === 'round' && roundEntries.length > 0 && (
-        <div className="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="bg-[#facc15]/10/70 border border-[#facc15]/30 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h3 className="text-sm font-bold text-indigo-950">Organizer Round Advancement Control</h3>
-            <p className="text-xs text-indigo-800 mt-0.5">
+            <h3 className="text-sm font-bold text-zinc-200">Organizer Round Advancement Control</h3>
+            <p className="text-xs text-[#fde047] mt-0.5">
               Fastest completely fixed team ranks highest; if no team finishes 100%, teams with the fewest unresolved errors advance.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <label className="text-xs font-bold text-indigo-950">Advance Top</label>
+            <label className="text-xs font-bold text-zinc-200">Advance Top</label>
             <input
               type="number"
               min={1}
               max={roundEntries.length}
               value={topN}
               onChange={(e) => setTopN(e.target.value)}
-              className="w-16 px-2.5 py-1.5 rounded-xl border border-indigo-300 bg-white text-xs font-mono font-bold text-center"
+              className="w-16 px-2.5 py-1.5 rounded-xl border border-indigo-300 bg-[#121215] text-xs font-mono font-bold text-center"
             />
             <button
               onClick={handleConfirmAdvancement}
               disabled={advancing}
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold shadow-sm transition-all"
+              className="px-4 py-2 rounded-xl bg-[#facc15] hover:bg-[#fde047] disabled:opacity-50 text-black font-bold text-xs font-semibold shadow-sm transition-all"
             >
               {advancing ? 'Processing...' : 'Confirm & Advance Teams'}
             </button>

@@ -86,8 +86,8 @@ export default function CoOrganizerManagement() {
     <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Co-Organizer Management</h1>
-          <p className="text-xs text-slate-500 mt-1">
+          <h1 className="text-2xl font-extrabold text-white tracking-tight">Co-Organizer Management</h1>
+          <p className="text-xs text-zinc-400 mt-1">
             Invite colleagues and teaching assistants to co-manage this competition with granular permissions
           </p>
         </div>
@@ -97,32 +97,32 @@ export default function CoOrganizerManagement() {
             setErrorMsg('');
             setInviteModalOpen(true);
           }}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs shadow-md shadow-indigo-600/30 transition-all"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold font-semibold text-xs shadow-md shadow-[#facc15]/15 transition-all"
         >
           <Plus className="w-3.5 h-3.5" /> Invite Co-Organizer
         </button>
       </div>
 
       {/* Co-Organizers List */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-[#121215] rounded-2xl border border-[#27272e] shadow-sm overflow-hidden">
         {coOrganizers.length === 0 ? (
-          <div className="p-12 text-center text-slate-400 text-xs">
+          <div className="p-12 text-center text-zinc-500 text-xs">
             No co-organizers added yet. Click 'Invite Co-Organizer' to add teaching assistants or partners.
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#1f1f24]">
             {coOrganizers.map((co) => {
               const perms = typeof co.permissions === 'string' ? JSON.parse(co.permissions) : co.permissions || {};
               return (
-                <div key={co.id} className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50/50">
+                <div key={co.id} className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-[#0e0e11]">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-slate-900 text-sm">{co.full_name || co.invited_email}</span>
-                      <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                      <span className="font-semibold text-white text-sm">{co.full_name || co.invited_email}</span>
+                      <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-[#facc15]/15 text-[#facc15] border border-[#facc15]/25 border border-[#facc15]/30">
                         Co-Organizer
                       </span>
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5">{co.invited_email}</p>
+                    <p className="text-xs text-zinc-400 mt-0.5">{co.invited_email}</p>
 
                     {/* Permissions summary */}
                     <div className="flex flex-wrap gap-1.5 mt-3">
@@ -131,8 +131,8 @@ export default function CoOrganizerManagement() {
                           key={pk.key}
                           className={`text-[10px] px-2 py-0.5 rounded-md border ${
                             perms[pk.key]
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 font-medium'
-                              : 'bg-slate-50 text-slate-400 border-slate-100 line-through'
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-200 font-medium'
+                              : 'bg-[#0e0e11] text-zinc-500 border-[#1f1f24] line-through'
                           }`}
                         >
                           {pk.label}
@@ -143,7 +143,7 @@ export default function CoOrganizerManagement() {
 
                   <button
                     onClick={() => handleRemove(co.id)}
-                    className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors self-start md:self-center"
+                    className="p-2 rounded-xl text-zinc-500 hover:text-rose-400 hover:bg-rose-500/15 transition-colors self-start md:self-center"
                     title="Revoke Co-Organizer"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -158,52 +158,52 @@ export default function CoOrganizerManagement() {
       {/* Invite Modal */}
       {inviteModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 sm:p-8 relative">
+          <div className="bg-[#121215] rounded-3xl border border-[#27272e] shadow-2xl max-w-lg w-full p-6 sm:p-8 relative">
             <button
               onClick={() => setInviteModalOpen(false)}
-              className="absolute top-5 right-5 p-1 rounded-lg text-slate-400 hover:text-slate-600"
+              className="absolute top-5 right-5 p-1 rounded-lg text-zinc-500 hover:text-zinc-400"
             >
               <X className="w-5 h-5" />
             </button>
-            <h3 className="text-lg font-bold text-slate-900 mb-1">Invite Co-Organizer</h3>
-            <p className="text-xs text-slate-500 mb-6">Select granular permissions for this co-organizer.</p>
+            <h3 className="text-lg font-bold text-white mb-1">Invite Co-Organizer</h3>
+            <p className="text-xs text-zinc-400 mb-6">Select granular permissions for this co-organizer.</p>
 
             {errorMsg && (
-              <div className="mb-4 p-3 rounded-xl bg-rose-50 text-rose-600 text-xs border border-rose-200">
+              <div className="mb-4 p-3 rounded-xl bg-rose-500/15 text-rose-300 text-xs border border-rose-200">
                 {errorMsg}
               </div>
             )}
 
             <form onSubmit={handleInviteSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1">
                   Email Address *
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                  <Mail className="w-4 h-4 text-zinc-500 absolute left-3.5 top-3" />
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="partner@university.edu"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-600"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#27272e] text-sm focus:outline-none focus:border-[#facc15]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-2">
                   Granular Permissions
                 </label>
-                <div className="space-y-2 max-h-56 overflow-y-auto border border-slate-100 rounded-xl p-3 bg-slate-50">
+                <div className="space-y-2 max-h-56 overflow-y-auto border border-[#1f1f24] rounded-xl p-3 bg-[#0e0e11]">
                   {PERMISSION_KEYS.map((pk) => (
-                    <label key={pk.key} className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer">
+                    <label key={pk.key} className="flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={Boolean(permissions[pk.key])}
                         onChange={(e) => setPermissions({ ...permissions, [pk.key]: e.target.checked })}
-                        className="rounded text-indigo-600 focus:ring-indigo-500 w-4 h-4"
+                        className="rounded text-[#facc15] focus:ring-indigo-500 w-4 h-4"
                       />
                       <span>{pk.label}</span>
                     </label>
@@ -214,7 +214,7 @@ export default function CoOrganizerManagement() {
               <button
                 type="submit"
                 disabled={isSubmitting || !email.trim()}
-                className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs shadow-md shadow-indigo-600/30 transition-all mt-2"
+                className="w-full py-2.5 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold font-semibold text-xs shadow-md shadow-[#facc15]/15 transition-all mt-2"
               >
                 {isSubmitting ? 'Inviting...' : 'Send Co-Organizer Invitation'}
               </button>

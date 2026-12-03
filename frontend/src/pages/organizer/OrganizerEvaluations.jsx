@@ -128,8 +128,8 @@ export default function OrganizerEvaluations() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Evaluations & Manual Review</h1>
-          <p className="text-xs text-slate-500 mt-1">
+          <h1 className="text-2xl font-extrabold text-white tracking-tight">Evaluations & Manual Review</h1>
+          <p className="text-xs text-zinc-400 mt-1">
             Review automated test case scores, assess bug explanations, and allocate manual marks with audit logging
           </p>
         </div>
@@ -138,7 +138,7 @@ export default function OrganizerEvaluations() {
           <select
             value={selectedRoundId}
             onChange={(e) => setSelectedRoundId(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white focus:outline-none"
+            className="px-3 py-2 rounded-xl border border-[#27272e] text-xs font-bold bg-[#121215] focus:outline-none"
           >
             {rounds.map((r) => (
               <option key={r.id} value={r.id}>
@@ -150,11 +150,11 @@ export default function OrganizerEvaluations() {
       </div>
 
       {/* Evaluations Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-[#121215] rounded-2xl border border-[#27272e] shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
+              <tr className="bg-[#0e0e11] text-[11px] font-bold text-zinc-400 uppercase tracking-wider border-b border-[#27272e]">
                 <th className="py-3 px-4">Team / ID</th>
                 <th className="py-3 px-4">Name</th>
                 <th className="py-3 px-4 text-center">Repair Time</th>
@@ -165,51 +165,51 @@ export default function OrganizerEvaluations() {
                 <th className="py-3 px-4 text-right pr-6">Verify</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
+            <tbody className="divide-y divide-[#1f1f24] text-sm">
               {evaluations.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-400 text-xs">
+                  <td colSpan={8} className="py-12 text-center text-zinc-500 text-xs">
                     No evaluations ready for review in this round.
                   </td>
                 </tr>
               ) : (
                 evaluations.map((ev) => (
-                  <tr key={ev.id} className="hover:bg-slate-50/80 transition-colors">
+                  <tr key={ev.id} className="hover:bg-[#0e0e11] transition-colors">
                     <td className="py-3 px-4">
-                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-[#18181c] text-zinc-300 border border-[#27272e]">
                         {ev.participant_code}
                       </span>
                     </td>
-                    <td className="py-3 px-4 font-semibold text-slate-900">{ev.participant_name}</td>
-                    <td className="py-3 px-4 text-center font-mono text-xs font-bold text-slate-700">
+                    <td className="py-3 px-4 font-semibold text-white">{ev.participant_name}</td>
+                    <td className="py-3 px-4 text-center font-mono text-xs font-bold text-zinc-300">
                       {Math.floor((ev.time_taken_seconds || 0) / 60)}m {(ev.time_taken_seconds || 0) % 60}s
                     </td>
                     <td className="py-3 px-4 text-center font-mono text-xs">
-                      <span className="font-bold text-emerald-700">{ev.correct_fixes_count || 0} fixed</span>
-                      <span className="text-slate-400 mx-1">•</span>
-                      <span className={`font-bold ${(ev.unresolved_errors_count || 0) === 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                      <span className="font-bold text-emerald-400">{ev.correct_fixes_count || 0} fixed</span>
+                      <span className="text-zinc-500 mx-1">•</span>
+                      <span className={`font-bold ${(ev.unresolved_errors_count || 0) === 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                         {ev.unresolved_errors_count || 0} unresolved
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-center font-mono text-xs font-bold text-slate-700">
+                    <td className="py-3 px-4 text-center font-mono text-xs font-bold text-zinc-300">
                       {ev.test_cases_passed}/{ev.total_test_cases}
                     </td>
                     <td className="py-3 px-4 text-center">
-                      <span className="font-mono font-extrabold text-base text-indigo-600">
+                      <span className="font-mono font-extrabold text-base text-[#facc15]">
                         {parseFloat(ev.total_score || 0).toFixed(1)}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-center">
                       {ev.is_qualified ? (
-                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-200">
                           Qualified
                         </span>
                       ) : ev.is_fully_fixed ? (
-                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#facc15]/15 text-[#facc15] border border-[#facc15]/25 border border-[#facc15]/30">
                           All Fixed
                         </span>
                       ) : (
-                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#facc15]/15 text-[#facc15] border border-amber-200">
                           Pending
                         </span>
                       )}
@@ -217,7 +217,7 @@ export default function OrganizerEvaluations() {
                     <td className="py-3 px-4 text-right pr-6">
                       <button
                         onClick={() => openReviewModal(ev)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-sm transition-all"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold text-xs font-semibold shadow-sm transition-all"
                       >
                         <Edit3 className="w-3.5 h-3.5" /> Review & Grade
                       </button>
@@ -233,27 +233,27 @@ export default function OrganizerEvaluations() {
       {/* Review & Grading Modal */}
       {reviewModalOpen && evalDetails && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-5xl w-full p-6 sm:p-8 relative max-h-[92vh] flex flex-col">
+          <div className="bg-[#121215] rounded-3xl border border-[#27272e] shadow-2xl max-w-5xl w-full p-6 sm:p-8 relative max-h-[92vh] flex flex-col">
             <button
               onClick={() => setReviewModalOpen(false)}
-              className="absolute top-5 right-5 p-1 rounded-lg text-slate-400 hover:text-slate-600"
+              className="absolute top-5 right-5 p-1 rounded-lg text-zinc-500 hover:text-zinc-400"
             >
               <X className="w-5 h-5" />
             </button>
 
             <div className="flex items-center gap-2 mb-1">
-              <Award className="w-5 h-5 text-indigo-600" />
-              <h3 className="text-xl font-bold text-slate-900">
+              <Award className="w-5 h-5 text-[#facc15]" />
+              <h3 className="text-xl font-bold text-white">
                 Evaluation Review: {selectedEval?.participant_name} ({selectedEval?.participant_code})
               </h3>
             </div>
-            <p className="text-xs text-slate-500 mb-4">{evalDetails.evaluation?.challenge_title}</p>
+            <p className="text-xs text-zinc-400 mb-4">{evalDetails.evaluation?.challenge_title}</p>
 
             <form onSubmit={handleReviewSubmit} className="flex-1 overflow-y-auto space-y-5 pr-1">
               {/* Code Comparison (Received Buggy Code vs Corrected Code) */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-600 block mb-1">
+                  <span className="text-xs font-bold uppercase tracking-wider text-zinc-400 block mb-1">
                     Received Buggy Code:
                   </span>
                   <CodeEditor
@@ -266,7 +266,7 @@ export default function OrganizerEvaluations() {
                 </div>
 
                 <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 block mb-1">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#facc15] block mb-1">
                     Participant's Fixed Code:
                   </span>
                   <CodeEditor
@@ -280,16 +280,16 @@ export default function OrganizerEvaluations() {
               </div>
 
               {/* Bug Explanation */}
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-xs font-bold text-slate-700 block mb-1">Participant Bug Explanation:</span>
-                <p className="text-xs text-slate-700 leading-relaxed font-sans whitespace-pre-wrap">
+              <div className="p-4 rounded-xl bg-[#0e0e11] border border-[#27272e]">
+                <span className="text-xs font-bold text-zinc-300 block mb-1">Participant Bug Explanation:</span>
+                <p className="text-xs text-zinc-300 leading-relaxed font-sans whitespace-pre-wrap">
                   {evalDetails.evaluation?.bug_explanation || 'No explanation provided.'}
                 </p>
               </div>
 
               {/* Automated Test Case Execution Details */}
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-700 block mb-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-zinc-300 block mb-2">
                   Automated Hidden & Public Test Results:
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -298,20 +298,20 @@ export default function OrganizerEvaluations() {
                       key={tc.id}
                       className={`p-3 rounded-xl border text-xs flex items-center justify-between ${
                         tc.is_passed
-                          ? 'bg-emerald-50/50 border-emerald-200 text-emerald-900'
-                          : 'bg-rose-50/50 border-rose-200 text-rose-900'
+                          ? 'bg-emerald-950/30 border-emerald-500/30 text-emerald-200'
+                          : 'bg-rose-950/40 border-rose-500/30 text-rose-200'
                       }`}
                     >
                       <div className="flex items-center gap-2">
                         {tc.is_passed ? (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                         ) : (
-                          <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                          <XCircle className="w-4 h-4 text-rose-400 shrink-0" />
                         )}
                         <div>
                           <span className="font-bold">Test #{idx + 1} {tc.is_hidden ? '(Hidden)' : '(Public)'}</span>
                           {tc.error_message && (
-                            <p className="text-[10px] text-rose-600 truncate max-w-[200px]">{tc.error_message}</p>
+                            <p className="text-[10px] text-rose-400 truncate max-w-[200px]">{tc.error_message}</p>
                           )}
                         </div>
                       </div>
@@ -324,14 +324,14 @@ export default function OrganizerEvaluations() {
               </div>
 
               {/* Marks Allocation Inputs */}
-              <div className="p-4 rounded-2xl bg-indigo-50/50 border border-indigo-100 space-y-4">
-                <span className="text-xs font-bold uppercase tracking-wider text-indigo-900 block">
+              <div className="p-4 rounded-2xl bg-[#1c1a0e]/70 border border-[#facc15]/25 space-y-4">
+                <span className="text-xs font-bold uppercase tracking-wider text-zinc-200 block">
                   Manual Marks Grading (Max 40 Points)
                 </span>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label className="block text-xs font-semibold text-zinc-300 mb-1">
                       Organizer Code Review Score (Max 20 pts)
                     </label>
                     <input
@@ -346,7 +346,7 @@ export default function OrganizerEvaluations() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label className="block text-xs font-semibold text-zinc-300 mb-1">
                       Bug Explanation & Quality Score (Max 20 pts)
                     </label>
                     <input
@@ -361,51 +361,51 @@ export default function OrganizerEvaluations() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-indigo-100">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-[#facc15]/20">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Correct Fixes</label>
+                    <label className="block text-[11px] font-semibold text-zinc-300 mb-1">Correct Fixes</label>
                     <input
                       type="number"
                       min={0}
                       max={20}
                       value={correctFixes}
                       onChange={(e) => setCorrectFixes(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-white"
+                      className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-[#121215]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Unresolved Errors</label>
+                    <label className="block text-[11px] font-semibold text-zinc-300 mb-1">Unresolved Errors</label>
                     <input
                       type="number"
                       min={0}
                       max={20}
                       value={unresolvedErrors}
                       onChange={(e) => setUnresolvedErrors(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-white"
+                      className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-[#121215]"
                     />
                   </div>
-                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer pt-4">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-zinc-300 cursor-pointer pt-4">
                     <input
                       type="checkbox"
                       checked={isFullyFixed}
                       onChange={(e) => setIsFullyFixed(e.target.checked)}
-                      className="rounded text-indigo-600"
+                      className="rounded text-[#facc15]"
                     />
                     Fully Fixed
                   </label>
-                  <label className="flex items-center gap-2 text-xs font-semibold text-emerald-700 cursor-pointer pt-4">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-emerald-400 cursor-pointer pt-4">
                     <input
                       type="checkbox"
                       checked={isQualified}
                       onChange={(e) => setIsQualified(e.target.checked)}
-                      className="rounded text-emerald-600"
+                      className="rounded text-emerald-400"
                     />
                     Advance Team
                   </label>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1">
                     Score Adjustment Reason (Mandatory for audit trail if adjusting default scores)
                   </label>
                   <input
@@ -413,12 +413,12 @@ export default function OrganizerEvaluations() {
                     value={adjustReason}
                     onChange={(e) => setAdjustReason(e.target.value)}
                     placeholder="e.g. Demonstrated exceptional edge-case fix beyond the intended bug"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-indigo-600"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-[#facc15]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1">
                     Organizer Feedback Comments (Visible to student in results)
                   </label>
                   <textarea
@@ -431,18 +431,18 @@ export default function OrganizerEvaluations() {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
+              <div className="flex justify-end gap-2 pt-4 border-t border-[#1f1f24]">
                 <button
                   type="button"
                   onClick={() => setReviewModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"
+                  className="px-4 py-2 rounded-xl bg-[#18181c] hover:bg-[#222229] text-zinc-200 border border-[#27272e] text-xs font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="px-6 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-600/30"
+                  className="px-6 py-2 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold text-xs font-semibold shadow-md shadow-[#facc15]/15"
                 >
                   {isSaving ? 'Saving Review...' : 'Commit Scores & Update Total'}
                 </button>

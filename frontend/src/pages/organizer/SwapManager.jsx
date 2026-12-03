@@ -159,19 +159,19 @@ export default function SwapManager() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold uppercase tracking-wider border border-indigo-200">
-              <Sparkles className="w-3.5 h-3.5 text-indigo-500" /> Core Competition Engine
+            <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#facc15]/15 text-[#facc15] border border-[#facc15]/25 text-xs font-bold uppercase tracking-wider border border-[#facc15]/30">
+              <Sparkles className="w-3.5 h-3.5 text-[#facc15]" /> Core Competition Engine
             </span>
             {isPublished && (
-              <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200">
+              <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-xs font-bold border border-emerald-200">
                 <CheckCircle2 className="w-3.5 h-3.5" /> Swaps Published & Live
               </span>
             )}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
             Manual Anonymous Code Swap Manager
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-3xl">
+          <p className="text-xs sm:text-sm text-zinc-400 mt-1 max-w-3xl">
             Map each participant’s modified buggy code to a recipient participant. Swapping is 100% anonymous:
             recipients will only see the problem and code, with no sender identity exposed.
           </p>
@@ -184,15 +184,15 @@ export default function SwapManager() {
               <button
                 onClick={handleGenerateDraft}
                 disabled={submissions.length < 2}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-semibold text-xs shadow-sm transition-all"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#18181c] hover:bg-[#222229] disabled:opacity-50 text-white border border-[#2d2d36] font-semibold text-xs shadow-sm transition-all"
               >
-                <Sparkles className="w-3.5 h-3.5 text-indigo-400" /> Auto-Draft Fair Non-Self Swap
+                <Sparkles className="w-3.5 h-3.5 text-[#facc15]" /> Auto-Draft Fair Non-Self Swap
               </button>
 
               <button
                 onClick={() => setConfirmModalOpen(true)}
                 disabled={!isValid || isPublished}
-                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-bold text-xs shadow-md shadow-indigo-600/30 transition-all"
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#facc15] hover:bg-[#fde047] disabled:opacity-50 text-black font-bold font-bold text-xs shadow-md shadow-[#facc15]/15 transition-all"
               >
                 <Send className="w-3.5 h-3.5" /> Publish Swaps & Launch Debugging
               </button>
@@ -206,13 +206,13 @@ export default function SwapManager() {
         <div
           className={`p-4 rounded-2xl border text-xs flex items-start justify-between gap-3 ${
             isValid
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-amber-50 border-amber-200 text-amber-800'
+              ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+              : 'bg-[#facc15]/10 border-[#facc15]/30 text-[#facc15]'
           }`}
         >
           <div className="flex items-start gap-2.5">
             {isValid ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
             ) : (
               <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             )}
@@ -223,11 +223,11 @@ export default function SwapManager() {
                   : `Incomplete Mapping (${validationErrors.length} Issue${validationErrors.length > 1 ? 's' : ''}):`}
               </span>
               {isValid ? (
-                <p className="mt-0.5 text-emerald-700">
+                <p className="mt-0.5 text-emerald-400">
                   Every participant has exactly one incoming and outgoing submission. No self-assignments detected. Ready to publish.
                 </p>
               ) : (
-                <ul className="list-disc list-inside mt-1 space-y-0.5 text-amber-700 font-sans">
+                <ul className="list-disc list-inside mt-1 space-y-0.5 text-[#facc15] font-sans">
                   {validationErrors.slice(0, 3).map((err, i) => (
                     <li key={i}>{err}</li>
                   ))}
@@ -243,12 +243,12 @@ export default function SwapManager() {
 
       {/* Published Success Alert */}
       {publishSuccess && (
-        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between">
+        <div className="p-4 rounded-2xl bg-emerald-950/35 border border-emerald-500/25 text-emerald-300 text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
             <div>
               <span className="font-bold text-sm">Swaps Successfully Published!</span>
-              <p className="text-xs text-emerald-700 mt-0.5">
+              <p className="text-xs text-emerald-400 mt-0.5">
                 The contest has moved to the Debugging phase. Real-time notifications have been broadcasted to all enrolled students.
               </p>
             </div>
@@ -263,13 +263,13 @@ export default function SwapManager() {
       )}
 
       {/* Swap Mapping Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-          <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+      <div className="bg-[#121215] rounded-2xl border border-[#27272e] shadow-sm overflow-hidden">
+        <div className="p-4 border-b border-[#1f1f24] flex items-center justify-between">
+          <span className="text-xs font-bold text-zinc-100 uppercase tracking-wider">
             Sender → Recipient Mapping Matrix ({submissions.length} Submissions)
           </span>
           {isPublished && (
-            <span className="text-xs font-mono text-slate-400 flex items-center gap-1">
+            <span className="text-xs font-mono text-zinc-500 flex items-center gap-1">
               <Lock className="w-3.5 h-3.5" /> Immutable Published Configuration
             </span>
           )}
@@ -278,7 +278,7 @@ export default function SwapManager() {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
+              <tr className="bg-[#0e0e11] text-[11px] font-bold text-zinc-400 uppercase tracking-wider border-b border-[#27272e]">
                 <th className="py-3 px-4">Sender Participant</th>
                 <th className="py-3 px-4">Code Challenge</th>
                 <th className="py-3 px-4 text-center">Language</th>
@@ -287,10 +287,10 @@ export default function SwapManager() {
                 <th className="py-3 px-4 text-center">Mapping Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
+            <tbody className="divide-y divide-[#1f1f24] text-sm">
               {submissions.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400 text-xs">
+                  <td colSpan={6} className="py-12 text-center text-zinc-500 text-xs">
                     No bug submissions have been received in this round yet. Once participants submit their modified code, they will appear here for swap assignment.
                   </td>
                 </tr>
@@ -305,15 +305,15 @@ export default function SwapManager() {
                   return (
                     <tr
                       key={sub.modification_submission_id}
-                      className={`hover:bg-slate-50/80 transition-colors ${
-                        isSelf ? 'bg-rose-50/40' : ''
+                      className={`hover:bg-[#0e0e11] transition-colors ${
+                        isSelf ? 'bg-rose-950/30' : ''
                       }`}
                     >
                       {/* Sender */}
                       <td className="py-3.5 px-4">
                         <div>
-                          <span className="font-semibold text-slate-900">{sub.sender_display_name}</span>
-                          <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-bold ml-2">
+                          <span className="font-semibold text-white">{sub.sender_display_name}</span>
+                          <span className="font-mono text-xs px-2 py-0.5 rounded bg-[#18181c] text-zinc-300 border border-[#27272e] font-bold ml-2">
                             {sub.sender_participant_code}
                           </span>
                         </div>
@@ -321,29 +321,29 @@ export default function SwapManager() {
 
                       {/* Challenge */}
                       <td className="py-3.5 px-4">
-                        <span className="text-xs font-semibold text-slate-700">{sub.challenge_title}</span>
+                        <span className="text-xs font-semibold text-zinc-300">{sub.challenge_title}</span>
                       </td>
 
                       {/* Language */}
                       <td className="py-3.5 px-4 text-center">
-                        <span className="font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">
+                        <span className="font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-[#facc15]/15 text-[#facc15] border border-[#facc15]/25">
                           {sub.language}
                         </span>
                       </td>
 
                       {/* Arrow */}
                       <td className="py-3.5 px-4 text-center text-slate-300">
-                        <ArrowRight className="w-4 h-4 mx-auto text-indigo-400" />
+                        <ArrowRight className="w-4 h-4 mx-auto text-[#facc15]" />
                       </td>
 
                       {/* Recipient Dropdown */}
                       <td className="py-3.5 px-4">
                         {isPublished ? (
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-slate-900">
+                            <span className="font-semibold text-white">
                               {sub.recipient_display_name || 'Assigned'}
                             </span>
-                            <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-bold">
+                            <span className="font-mono text-xs px-2 py-0.5 rounded bg-[#18181c] text-zinc-300 border border-[#27272e] font-bold">
                               {sub.recipient_participant_code}
                             </span>
                           </div>
@@ -353,12 +353,12 @@ export default function SwapManager() {
                             onChange={(e) =>
                               handleRecipientChange(sub.sender_participant_id, e.target.value)
                             }
-                            className={`w-full max-w-xs px-3 py-1.5 rounded-xl border text-xs font-medium focus:outline-none bg-white transition-colors ${
+                            className={`w-full max-w-xs px-3 py-1.5 rounded-xl border text-xs font-medium focus:outline-none bg-[#121215] transition-colors ${
                               isSelf
-                                ? 'border-rose-400 text-rose-700 focus:border-rose-600'
+                                ? 'border-rose-400 text-rose-300 focus:border-rose-600'
                                 : selectedRecipientId
-                                ? 'border-slate-200 text-slate-800 focus:border-indigo-600'
-                                : 'border-amber-300 text-amber-700 focus:border-amber-500'
+                                ? 'border-[#27272e] text-zinc-100 focus:border-[#facc15]'
+                                : 'border-amber-300 text-[#facc15] focus:border-amber-500'
                             }`}
                           >
                             <option value="">-- Choose Recipient --</option>
@@ -375,15 +375,15 @@ export default function SwapManager() {
                       {/* Status */}
                       <td className="py-3.5 px-4 text-center">
                         {isSelf ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-400 bg-rose-500/15 px-2 py-0.5 rounded-md border border-rose-500/30">
                             <XCircle className="w-3 h-3" /> Self-Assigned
                           </span>
                         ) : selectedRecipientId ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded-md border border-emerald-500/30">
                             <CheckCircle2 className="w-3 h-3" /> Mapped
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#facc15] bg-[#facc15]/15 px-2 py-0.5 rounded-md border border-[#facc15]/30">
                             Unassigned
                           </span>
                         )}
@@ -400,21 +400,21 @@ export default function SwapManager() {
       {/* Confirmation Modal */}
       {confirmModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full p-6 sm:p-8 space-y-4 animate-in zoom-in-95 duration-150">
-            <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <div className="bg-[#121215] rounded-3xl border border-[#27272e] shadow-2xl max-w-md w-full p-6 sm:p-8 space-y-4 animate-in zoom-in-95 duration-150">
+            <div className="w-12 h-12 rounded-2xl bg-[#facc15]/15 text-[#facc15] flex items-center justify-center">
               <Send className="w-6 h-6" />
             </div>
 
             <div>
-              <h3 className="text-lg font-bold text-slate-900">Publish Swaps & Launch Debugging?</h3>
-              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+              <h3 className="text-lg font-bold text-white">Publish Swaps & Launch Debugging?</h3>
+              <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
                 This will atomically commit all {mappings.length} swap assignments in a secure database transaction,
                 anonymously distribute the buggy programs to the assigned recipients, and start the Debugging timer.
               </p>
             </div>
 
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs text-slate-600 space-y-1">
-              <p className="font-semibold text-slate-800">Security Guarantee:</p>
+            <div className="p-3 rounded-xl bg-[#0e0e11] border border-[#1f1f24] text-xs text-zinc-400 space-y-1">
+              <p className="font-semibold text-zinc-100">Security Guarantee:</p>
               <p>• Recipient students will NEVER see sender names or IDs.</p>
               <p>• Hidden test cases remain protected on the backend.</p>
             </div>
@@ -423,7 +423,7 @@ export default function SwapManager() {
               <button
                 type="button"
                 onClick={() => setConfirmModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"
+                className="px-4 py-2 rounded-xl bg-[#18181c] hover:bg-[#222229] text-zinc-200 border border-[#27272e] text-xs font-semibold"
               >
                 Cancel
               </button>
@@ -431,7 +431,7 @@ export default function SwapManager() {
                 type="button"
                 disabled={publishing}
                 onClick={handlePublish}
-                className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 flex items-center gap-1.5"
+                className="px-5 py-2 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold text-xs font-bold shadow-md shadow-[#facc15]/15 flex items-center gap-1.5"
               >
                 {publishing ? 'Publishing...' : 'Confirm & Publish'}
               </button>

@@ -61,10 +61,10 @@ export default function ContestDetails() {
   if (loading) return <Loading message="Loading contest details..." />;
   if (!contest) {
     return (
-      <div className="max-w-md mx-auto my-16 text-center bg-white p-8 rounded-2xl border border-slate-200">
-        <h2 className="text-lg font-bold text-slate-900">Contest Not Found</h2>
-        <p className="text-xs text-slate-500 mt-1 mb-4">This contest does not exist or has been removed.</p>
-        <Link to="/contests" className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">
+      <div className="max-w-md mx-auto my-16 text-center bg-[#121215] p-8 rounded-2xl border border-[#27272e]">
+        <h2 className="text-lg font-bold text-white">Contest Not Found</h2>
+        <p className="text-xs text-zinc-400 mt-1 mb-4">This contest does not exist or has been removed.</p>
+        <Link to="/contests" className="px-4 py-2 rounded-xl bg-[#121215] text-white border border-[#27272e] text-xs font-semibold">
           Back to Contests
         </Link>
       </div>
@@ -93,7 +93,7 @@ export default function ContestDetails() {
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
       {/* Banner Header */}
-      <div className="relative rounded-3xl overflow-hidden bg-slate-900 border border-slate-800 text-white shadow-xl mb-8">
+      <div className="relative rounded-3xl overflow-hidden bg-slate-900 border border-[#222229] text-white shadow-xl mb-8">
         {banner_url && (
           <img
             src={banner_url}
@@ -108,10 +108,10 @@ export default function ContestDetails() {
             <div className="flex items-center gap-2 mb-2">
               {isLive ? (
                 <span className="flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-rose-600 text-white">
-                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span> LIVE NOW
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#121215] animate-ping"></span> LIVE NOW
                 </span>
               ) : (
-                <span className="text-xs font-bold px-3 py-1 rounded-full bg-indigo-600 text-white">
+                <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#facc15] text-black font-bold">
                   {status?.toUpperCase()}
                 </span>
               )}
@@ -119,7 +119,7 @@ export default function ContestDetails() {
                 {seatsRemaining} Seats Remaining
               </span>
             </div>
-            <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight">{name}</h1>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">{name}</h1>
             <p className="text-xs sm:text-sm text-slate-300 mt-1">
               Hosted by <span className="font-semibold text-white">{organizer_name}</span> {organizer_organization && `(${organizer_organization})`}
             </p>
@@ -127,7 +127,7 @@ export default function ContestDetails() {
 
           <button
             onClick={() => setJoinModalOpen(true)}
-            className="px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/40 flex items-center justify-center gap-2 transition-all shrink-0"
+            className="px-6 py-3 rounded-2xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold text-sm shadow-lg shadow-[#facc15]/20 flex items-center justify-center gap-2 transition-all shrink-0"
           >
             <UserPlus className="w-4 h-4" /> Join This Contest
           </button>
@@ -138,17 +138,17 @@ export default function ContestDetails() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left 2 Cols: Description & Rules */}
         <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-            <h2 className="text-base font-bold text-slate-900 mb-3">About This Competition</h2>
-            <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">{description}</p>
+          <div className="bg-[#121215] rounded-2xl border border-[#27272e] p-6 shadow-sm">
+            <h2 className="text-base font-bold text-white mb-3">About This Competition</h2>
+            <p className="text-sm text-zinc-400 leading-relaxed whitespace-pre-wrap">{description}</p>
           </div>
 
           {rules && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-              <h2 className="text-base font-bold text-slate-900 mb-3 flex items-center gap-2">
+            <div className="bg-[#121215] rounded-2xl border border-[#27272e] p-6 shadow-sm">
+              <h2 className="text-base font-bold text-white mb-3 flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 text-amber-500" /> Contest Rules & Guidelines
               </h2>
-              <div className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap font-sans bg-slate-50 p-4 rounded-xl border border-slate-100">
+              <div className="text-sm text-zinc-400 leading-relaxed whitespace-pre-wrap font-sans bg-[#0e0e11] p-4 rounded-xl border border-[#1f1f24]">
                 {rules}
               </div>
             </div>
@@ -158,26 +158,26 @@ export default function ContestDetails() {
         {/* Right Col: Timeline & Specs */}
         <div className="space-y-6">
           {/* Key Details Card */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Competition Specs</h3>
+          <div className="bg-[#121215] rounded-2xl border border-[#27272e] p-6 shadow-sm space-y-4">
+            <h3 className="text-sm font-bold text-white uppercase tracking-wider">Competition Specs</h3>
 
             <div>
-              <span className="text-xs text-slate-400 block mb-1">Contest Code & Format</span>
+              <span className="text-xs text-zinc-500 block mb-1">Contest Code & Format</span>
               <div className="flex items-center justify-between gap-2 mb-3">
-                <span className="font-mono font-bold text-sm px-3 py-1 rounded-lg bg-slate-900 text-indigo-300">
+                <span className="font-mono font-bold text-sm px-3 py-1 rounded-lg bg-slate-900 text-[#fde047]">
                   {contest.contest_code || 'PUBLIC'}
                 </span>
-                <span className="text-xs font-semibold text-slate-600">
+                <span className="text-xs font-semibold text-zinc-400">
                   {contest.total_rounds || 4} Rounds • Max {contest.max_errors_per_submission || 6} Errors
                 </span>
               </div>
 
-              <span className="text-xs text-slate-400 block mb-1">Allowed Languages</span>
+              <span className="text-xs text-zinc-500 block mb-1">Allowed Languages</span>
               <div className="flex flex-wrap gap-1.5">
                 {allowed_languages.map((l) => (
                   <span
                     key={l}
-                    className="text-xs font-mono uppercase px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-semibold border border-indigo-100"
+                    className="text-xs font-mono uppercase px-2.5 py-1 rounded-lg bg-[#facc15]/15 text-[#facc15] border border-[#facc15]/25 font-semibold border border-[#facc15]/20"
                   >
                     {l}
                   </span>
@@ -185,19 +185,19 @@ export default function ContestDetails() {
               </div>
             </div>
 
-            <div className="pt-3 border-t border-slate-100">
-              <span className="text-xs text-slate-400 block mb-1">Participant Capacity</span>
-              <p className="text-sm font-semibold text-slate-800">
+            <div className="pt-3 border-t border-[#1f1f24]">
+              <span className="text-xs text-zinc-500 block mb-1">Participant Capacity</span>
+              <p className="text-sm font-semibold text-zinc-100">
                 {registered_count} / {max_participants} registered
               </p>
             </div>
 
-            <div className="pt-3 border-t border-slate-100">
-              <span className="text-xs text-slate-400 block mb-1">Scheduled Timeline</span>
-              <p className="text-xs text-slate-700">
+            <div className="pt-3 border-t border-[#1f1f24]">
+              <span className="text-xs text-zinc-500 block mb-1">Scheduled Timeline</span>
+              <p className="text-xs text-zinc-300">
                 Start: {new Date(start_time).toLocaleString()}
               </p>
-              <p className="text-xs text-slate-700 mt-1">
+              <p className="text-xs text-zinc-300 mt-1">
                 End: {new Date(end_time).toLocaleString()}
               </p>
             </div>
@@ -205,9 +205,9 @@ export default function ContestDetails() {
 
           {/* Organizer Card */}
           {organizer_bio && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-              <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-2">About Organizer</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">{organizer_bio}</p>
+            <div className="bg-[#121215] rounded-2xl border border-[#27272e] p-6 shadow-sm">
+              <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-2">About Organizer</h3>
+              <p className="text-xs text-zinc-400 leading-relaxed">{organizer_bio}</p>
             </div>
           )}
         </div>
@@ -216,28 +216,28 @@ export default function ContestDetails() {
       {/* Join Modal */}
       {joinModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full p-6 sm:p-8 relative animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-[#121215] rounded-3xl border border-[#27272e] shadow-2xl max-w-md w-full p-6 sm:p-8 relative animate-in fade-in zoom-in-95 duration-150">
             <button
               onClick={() => setJoinModalOpen(false)}
-              className="absolute top-5 right-5 p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+              className="absolute top-5 right-5 p-1 rounded-lg text-zinc-500 hover:text-zinc-400 hover:bg-[#18181c]"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-xl font-bold text-slate-900 mb-1">Enter {name}</h3>
-            <p className="text-xs text-slate-500 mb-6">
+            <h3 className="text-xl font-bold text-white mb-1">Enter {name}</h3>
+            <p className="text-xs text-zinc-400 mb-6">
               Write your name or team name and pick a programming language to jump straight into the arena.
             </p>
 
             {joinError && (
-              <div className="mb-4 p-3 rounded-xl bg-rose-50 text-rose-600 text-xs border border-rose-200">
+              <div className="mb-4 p-3 rounded-xl bg-rose-500/15 text-rose-300 text-xs border border-rose-200">
                 {joinError}
               </div>
             )}
 
             <form onSubmit={handleJoinSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1">
                   Your Name / Team Name *
                 </label>
                 <input
@@ -246,12 +246,12 @@ export default function ContestDetails() {
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Team Phoenix or Alex"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-600"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#27272e] text-sm focus:outline-none focus:border-[#facc15]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1.5">
                   Choose Programming Language *
                 </label>
                 <div className="flex flex-wrap gap-1.5">
@@ -262,8 +262,8 @@ export default function ContestDetails() {
                       onClick={() => setPreferredLanguage(lang)}
                       className={`px-3.5 py-2 rounded-xl text-xs font-mono uppercase font-bold border transition-all ${
                         preferredLanguage === lang
-                          ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
-                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                          ? 'bg-[#facc15] border-[#facc15] text-black font-bold shadow-sm'
+                          : 'bg-[#121215] border-[#27272e] text-zinc-400 hover:bg-[#0e0e11]'
                       }`}
                     >
                       {lang}
@@ -275,7 +275,7 @@ export default function ContestDetails() {
               <button
                 type="submit"
                 disabled={isJoining || !displayName.trim()}
-                className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold text-sm shadow-md shadow-indigo-600/30 flex items-center justify-center gap-2 transition-all mt-2"
+                className="w-full py-3 rounded-xl bg-[#facc15] hover:bg-[#fde047] disabled:opacity-50 text-black font-bold font-semibold text-sm shadow-md shadow-[#facc15]/15 flex items-center justify-center gap-2 transition-all mt-2"
               >
                 {isJoining ? 'Entering Arena...' : 'Enter Contest Now'} <ArrowRight className="w-4 h-4" />
               </button>

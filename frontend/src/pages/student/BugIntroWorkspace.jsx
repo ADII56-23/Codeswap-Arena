@@ -162,11 +162,11 @@ export default function BugIntroWorkspace() {
   if (loading) return <Loading message="Loading code workspace..." />;
   if (!taskData?.task) {
     return (
-      <div className="p-8 text-center max-w-md mx-auto my-12 bg-white rounded-3xl border border-slate-200">
-        <Bug className="w-10 h-10 text-slate-400 mx-auto mb-3" />
-        <h2 className="text-base font-bold text-slate-900">No Bug Introduction Task Available</h2>
-        <p className="text-xs text-slate-500 mt-1 mb-4">{taskData?.message || 'Round is not in Bug Introduction stage.'}</p>
-        <Link to="/student/dashboard" className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">
+      <div className="p-8 text-center max-w-md mx-auto my-12 bg-[#121215] rounded-3xl border border-[#27272e]">
+        <Bug className="w-10 h-10 text-zinc-500 mx-auto mb-3" />
+        <h2 className="text-base font-bold text-white">No Bug Introduction Task Available</h2>
+        <p className="text-xs text-zinc-400 mt-1 mb-4">{taskData?.message || 'Round is not in Bug Introduction stage.'}</p>
+        <Link to="/student/dashboard" className="px-4 py-2 rounded-xl bg-[#121215] text-white border border-[#27272e] text-xs font-semibold">
           Return to Dashboard
         </Link>
       </div>
@@ -178,22 +178,22 @@ export default function BugIntroWorkspace() {
   return (
     <div className="p-4 sm:p-6 max-w-[1700px] mx-auto space-y-4">
       {/* Workspace Header Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-[#121215] rounded-2xl border border-[#27272e] p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Link
             to="/student/dashboard"
-            className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 hover:text-slate-900 transition-colors"
+            className="p-2 rounded-xl hover:bg-[#18181c] text-zinc-400 hover:text-white transition-colors"
           >
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-mono font-bold uppercase px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">
+              <span className="text-xs font-mono font-bold uppercase px-2 py-0.5 rounded bg-[#facc15]/15 text-[#facc15] border border-[#facc15]/25">
                 {task.language}
               </span>
               {!submitted && !task.is_locked && (taskData.allowed_languages?.length > 0 || taskData.available_languages?.length > 0) && (
                 <div className="flex items-center gap-1.5">
-                  <label htmlFor="workspace-lang-select" className="text-[11px] font-semibold text-slate-500">
+                  <label htmlFor="workspace-lang-select" className="text-[11px] font-semibold text-zinc-400">
                     Language:
                   </label>
                   <select
@@ -201,7 +201,7 @@ export default function BugIntroWorkspace() {
                     value={String(task.language || '').toLowerCase()}
                     onChange={(e) => handleLanguageChange(e.target.value)}
                     disabled={switchingLang}
-                    className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-mono uppercase font-bold text-slate-700 focus:outline-none focus:border-indigo-600 disabled:opacity-50"
+                    className="px-2.5 py-1 rounded-lg border border-[#27272e] bg-[#121215] text-xs font-mono uppercase font-bold text-zinc-300 focus:outline-none focus:border-[#facc15] disabled:opacity-50"
                   >
                     {(taskData.allowed_languages || taskData.available_languages || [task.language]).map((lang) => {
                       const norm = String(lang).toLowerCase();
@@ -215,9 +215,9 @@ export default function BugIntroWorkspace() {
                   </select>
                 </div>
               )}
-              <span className="text-xs font-bold text-slate-400">• Round {round?.round_number} Stage 1</span>
+              <span className="text-xs font-bold text-zinc-500">• Round {round?.round_number} Stage 1</span>
             </div>
-            <h1 className="text-lg font-bold text-slate-900 mt-0.5">{task.title}</h1>
+            <h1 className="text-lg font-bold text-white mt-0.5">{task.title}</h1>
           </div>
         </div>
 
@@ -227,10 +227,10 @@ export default function BugIntroWorkspace() {
           <div
             className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 ${
               diffStats.errorCount > maxErrors
-                ? 'bg-rose-50 border-rose-300 text-rose-700'
+                ? 'bg-rose-950/40 border-rose-500/40 text-rose-300'
                 : diffStats.errorCount >= 1
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                : 'bg-amber-50 border-amber-200 text-amber-700'
+                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                : 'bg-[#facc15]/10 border-[#facc15]/30 text-[#facc15]'
             }`}
           >
             <Bug className="w-3.5 h-3.5" />
@@ -246,7 +246,7 @@ export default function BugIntroWorkspace() {
           <button
             onClick={handleRunCode}
             disabled={isRunning}
-            className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-semibold text-xs shadow-sm flex items-center gap-1.5 transition-all"
+            className="px-4 py-2 rounded-xl bg-[#18181c] hover:bg-[#222229] disabled:opacity-50 text-white border border-[#2d2d36] font-semibold text-xs shadow-sm flex items-center gap-1.5 transition-all"
           >
             <Play className={`w-3.5 h-3.5 ${isRunning ? 'animate-spin' : 'fill-current'}`} />
             {isRunning ? 'Running...' : 'Run Code'}
@@ -255,10 +255,10 @@ export default function BugIntroWorkspace() {
           <button
             onClick={handleSubmitModifiedCode}
             disabled={isSubmitting || submitted || !isChangeCountValid}
-            className={`px-5 py-2 rounded-xl text-white font-bold text-xs shadow-md flex items-center gap-1.5 transition-all disabled:opacity-50 ${
+            className={`px-5 py-2 rounded-xl font-bold text-xs shadow-md flex items-center gap-1.5 transition-all disabled:opacity-50 ${
               submitted
-                ? 'bg-emerald-600 cursor-default'
-                : 'bg-indigo-600 hover:bg-indigo-500 shadow-indigo-600/30'
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-default'
+                : 'bg-[#facc15] hover:bg-[#fde047] text-black font-bold shadow-[#facc15]/15'
             }`}
           >
             {submitted ? (
@@ -277,7 +277,7 @@ export default function BugIntroWorkspace() {
       </div>
 
       {errorMsg && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs flex items-center gap-2">
+        <div className="p-3.5 rounded-xl bg-rose-950/40 border border-rose-500/30 text-rose-400 text-xs flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
@@ -287,17 +287,17 @@ export default function BugIntroWorkspace() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Left Column: Challenge Specs & Instructions (4 cols) */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4 max-h-[calc(100vh-16rem)] overflow-y-auto">
+          <div className="bg-[#121215] rounded-2xl border border-[#27272e] p-5 shadow-sm space-y-4 max-h-[calc(100vh-16rem)] overflow-y-auto">
             <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 block mb-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#facc15] block mb-1">
                 Your Objective (~{diffStats.totalLines} lines provided)
               </span>
-              <div className="text-xs text-slate-700 leading-relaxed font-sans bg-indigo-50/50 p-3 rounded-xl border border-indigo-100 space-y-1.5">
+              <div className="text-xs text-zinc-300 leading-relaxed font-sans bg-[#1c1a0e]/70 p-3 rounded-xl border border-[#facc15]/25 space-y-1.5">
                 <p>
                   You have received the <strong>complete ready-made program</strong> — teams do not write the base program. Insert <strong>1 to {maxErrors} intentional, reasonable errors</strong> while keeping function signatures and I/O format intact.
                 </p>
                 {diffStats.errorCount > maxErrors && (
-                  <p className="text-rose-600 font-bold">
+                  <p className="text-rose-400 font-bold">
                     Limit exceeded ({diffStats.errorCount}/{maxErrors}): revert extra edits to submit.
                   </p>
                 )}
@@ -305,18 +305,18 @@ export default function BugIntroWorkspace() {
             </div>
 
             <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 block mb-1">
                 Problem Description
               </span>
-              <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">{task.description}</p>
+              <p className="text-xs text-zinc-300 leading-relaxed whitespace-pre-wrap">{task.description}</p>
             </div>
 
             {task.input_format && (
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 block mb-1">
                   Input Format
                 </span>
-                <p className="text-xs text-slate-700 whitespace-pre-wrap font-mono bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                <p className="text-xs text-zinc-300 whitespace-pre-wrap font-mono bg-[#0e0e11] p-2.5 rounded-lg border border-[#1f1f24]">
                   {task.input_format}
                 </p>
               </div>
@@ -324,10 +324,10 @@ export default function BugIntroWorkspace() {
 
             {task.expected_output && (
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 block mb-1">
                   Expected Output
                 </span>
-                <p className="text-xs text-slate-700 whitespace-pre-wrap font-mono bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                <p className="text-xs text-zinc-300 whitespace-pre-wrap font-mono bg-[#0e0e11] p-2.5 rounded-lg border border-[#1f1f24]">
                   {task.expected_output}
                 </p>
               </div>
@@ -336,18 +336,18 @@ export default function BugIntroWorkspace() {
             {/* Public Test Cases Preview */}
             {task.public_test_cases?.length > 0 && (
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 block mb-2">
                   Sample Test Cases
                 </span>
                 <div className="space-y-2">
                   {task.public_test_cases.map((tc, idx) => (
-                    <div key={tc.id || idx} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono space-y-1">
-                      <span className="text-[10px] text-slate-400 font-sans block font-bold">Sample #{idx + 1}</span>
-                      <div className="text-slate-600">
-                        Input: <span className="text-slate-900 font-bold">{tc.input_data}</span>
+                    <div key={tc.id || idx} className="p-3 rounded-xl bg-[#0e0e11] border border-[#27272e] text-xs font-mono space-y-1">
+                      <span className="text-[10px] text-zinc-500 font-sans block font-bold">Sample #{idx + 1}</span>
+                      <div className="text-zinc-400">
+                        Input: <span className="text-white font-bold">{tc.input_data}</span>
                       </div>
-                      <div className="text-slate-600">
-                        Output: <span className="text-emerald-600 font-bold">{tc.expected_output}</span>
+                      <div className="text-zinc-400">
+                        Output: <span className="text-emerald-400 font-bold">{tc.expected_output}</span>
                       </div>
                     </div>
                   ))}

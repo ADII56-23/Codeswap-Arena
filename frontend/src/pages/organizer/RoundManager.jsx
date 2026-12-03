@@ -154,22 +154,22 @@ export default function RoundManager() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Round Management</h1>
-          <p className="text-xs text-slate-500 mt-1">
+          <h1 className="text-2xl font-extrabold text-white tracking-tight">Round Management</h1>
+          <p className="text-xs text-zinc-400 mt-1">
             Control competition progression, authoritative timers, submission locks, and phase transitions
           </p>
         </div>
 
         {/* Round Switcher Tabs */}
-        <div className="flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-2xl">
+        <div className="flex items-center gap-1.5 bg-[#18181c] p-1.5 rounded-2xl">
           {rounds.map((r) => (
             <button
               key={r.id}
               onClick={() => setSelectedRound(r)}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
                 selectedRound?.id === r.id
-                  ? 'bg-white text-indigo-600 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#121215] text-[#facc15] shadow-sm'
+                  : 'text-zinc-400 hover:text-white'
               }`}
             >
               Round {r.round_number}
@@ -181,24 +181,24 @@ export default function RoundManager() {
       {selectedRound && (
         <div className="space-y-6">
           {/* Active Round Control Card */}
-          <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-6">
+          <div className="bg-[#121215] rounded-3xl border border-[#27272e] p-6 sm:p-8 shadow-sm space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#1f1f24] pb-6">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 block mb-1">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#facc15] block mb-1">
                   Active Contest Phase
                 </span>
-                <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
+                <h2 className="text-xl sm:text-2xl font-extrabold text-white">
                   Round {selectedRound.round_number}: {selectedRound.round_name}
                 </h2>
-                <p className="text-xs text-slate-500 mt-1">{selectedRound.description}</p>
+                <p className="text-xs text-zinc-400 mt-1">{selectedRound.description}</p>
                 <div className="flex flex-wrap items-center gap-2 mt-2 text-[11px] font-mono">
-                  <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">
+                  <span className="px-2 py-0.5 rounded bg-[#facc15]/15 text-[#facc15] border border-[#facc15]/25 font-semibold">
                     Bug Intro: {selectedRound.bug_intro_duration_minutes}m
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">
+                  <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-semibold">
                     Repair: {selectedRound.debug_duration_minutes}m
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-700 font-semibold">
+                  <span className="px-2 py-0.5 rounded bg-[#facc15]/15 text-[#facc15] font-semibold">
                     Max Errors: {selectedRound.max_errors || 6}
                   </span>
                 </div>
@@ -216,7 +216,7 @@ export default function RoundManager() {
                   <button
                     onClick={handlePauseResume}
                     disabled={actionLoading}
-                    className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1"
+                    className="p-2 rounded-xl bg-[#18181c] hover:bg-[#222229] text-zinc-200 border border-[#27272e] text-xs font-semibold flex items-center gap-1"
                     title={selectedRound.timer_paused_at ? 'Resume Timer' : 'Pause Timer'}
                   >
                     {selectedRound.timer_paused_at ? <Play className="w-4 h-4 fill-current" /> : <Pause className="w-4 h-4" />}
@@ -227,7 +227,7 @@ export default function RoundManager() {
 
             {/* Stepper Progress Bar */}
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-3">
+              <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 block mb-3">
                 Contest Lifecycle Stepper
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
@@ -239,10 +239,10 @@ export default function RoundManager() {
                       key={st}
                       className={`p-2.5 rounded-xl border text-center transition-all ${
                         isCurrent
-                          ? 'bg-indigo-600 text-white border-indigo-600 font-bold shadow-md shadow-indigo-600/30'
+                          ? 'bg-[#facc15] text-black font-bold border-indigo-600 font-bold shadow-md shadow-[#facc15]/15'
                           : isDone
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 font-semibold'
-                          : 'bg-slate-50 text-slate-400 border-slate-100'
+                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-200 font-semibold'
+                          : 'bg-[#0e0e11] text-zinc-500 border-[#1f1f24]'
                       }`}
                     >
                       <span className="text-[10px] block font-mono">0{idx + 1}</span>
@@ -256,10 +256,10 @@ export default function RoundManager() {
             </div>
 
             {/* Contextual Action Buttons */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="p-4 rounded-2xl bg-[#0e0e11] border border-[#1f1f24] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <span className="text-xs font-bold text-slate-800 block">Current Action Available:</span>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <span className="text-xs font-bold text-zinc-100 block">Current Action Available:</span>
+                <p className="text-xs text-zinc-400 mt-0.5">
                   {selectedRound.status === 'preparation' && 'Assign code challenges to participants, then start the Bug Introduction stage.'}
                   {selectedRound.status === 'bug_introduction' && 'Participants are currently introducing bugs into their assigned code.'}
                   {selectedRound.status === 'submission_locked' && 'Submissions are locked. Proceed to Swap Manager to map submissions to recipients.'}
@@ -272,39 +272,39 @@ export default function RoundManager() {
 
               <div className="flex items-center gap-2 shrink-0">
                 {selectedRound.status === 'preparation' && (
-                  <div className="flex flex-wrap items-center gap-2 mr-2 bg-white px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
-                    <label className="text-slate-500">Bug (m):</label>
+                  <div className="flex flex-wrap items-center gap-2 mr-2 bg-[#121215] px-3 py-1.5 rounded-xl border border-[#27272e] text-xs">
+                    <label className="text-zinc-400">Bug (m):</label>
                     <input
                       type="number"
                       min={1}
                       max={180}
                       value={editBugMins}
                       onChange={(e) => setEditBugMins(e.target.value)}
-                      className="w-12 px-1.5 py-0.5 border border-slate-200 rounded font-mono font-bold text-center"
+                      className="w-12 px-1.5 py-0.5 border border-[#27272e] rounded font-mono font-bold text-center"
                     />
-                    <label className="text-slate-500">Repair (m):</label>
+                    <label className="text-zinc-400">Repair (m):</label>
                     <input
                       type="number"
                       min={1}
                       max={180}
                       value={editDebugMins}
                       onChange={(e) => setEditDebugMins(e.target.value)}
-                      className="w-12 px-1.5 py-0.5 border border-slate-200 rounded font-mono font-bold text-center"
+                      className="w-12 px-1.5 py-0.5 border border-[#27272e] rounded font-mono font-bold text-center"
                     />
-                    <label className="text-slate-500">Max Err:</label>
+                    <label className="text-zinc-400">Max Err:</label>
                     <input
                       type="number"
                       min={1}
                       max={20}
                       value={editMaxErrors}
                       onChange={(e) => setEditMaxErrors(e.target.value)}
-                      className="w-12 px-1.5 py-0.5 border border-slate-200 rounded font-mono font-bold text-center"
+                      className="w-12 px-1.5 py-0.5 border border-[#27272e] rounded font-mono font-bold text-center"
                     />
                     <button
                       type="button"
                       onClick={handleSaveRoundTimers}
                       disabled={actionLoading}
-                      className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"
+                      className="px-2.5 py-1 rounded-lg bg-[#18181c] hover:bg-[#222229] text-zinc-200 border border-[#27272e] font-bold"
                     >
                       Save
                     </button>
@@ -315,7 +315,7 @@ export default function RoundManager() {
                   <button
                     onClick={handleStartRound}
                     disabled={actionLoading}
-                    className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs shadow-md shadow-indigo-600/30 flex items-center gap-1.5"
+                    className="px-5 py-2.5 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold font-semibold text-xs shadow-md shadow-[#facc15]/15 flex items-center gap-1.5"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" /> Start Bug Introduction
                   </button>
@@ -325,7 +325,7 @@ export default function RoundManager() {
                   <button
                     onClick={handleLockSubmissions}
                     disabled={actionLoading}
-                    className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs shadow-md shadow-rose-600/30 flex items-center gap-1.5"
+                    className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500/150 text-white font-semibold text-xs shadow-md shadow-rose-600/30 flex items-center gap-1.5"
                   >
                     <Lock className="w-3.5 h-3.5" /> Lock Bug Submissions & Enter Swap
                   </button>
@@ -334,7 +334,7 @@ export default function RoundManager() {
                 {(selectedRound.status === 'submission_locked' || selectedRound.status === 'swap_configuration') && (
                   <Link
                     to={`/organizer/contests/${eventId}/swaps`}
-                    className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs shadow-md shadow-indigo-600/30 flex items-center gap-1.5"
+                    className="px-5 py-2.5 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold font-semibold text-xs shadow-md shadow-[#facc15]/15 flex items-center gap-1.5"
                   >
                     <Repeat2 className="w-3.5 h-3.5" /> Open Swap Manager
                   </Link>
@@ -344,7 +344,7 @@ export default function RoundManager() {
                   <button
                     onClick={() => handleEndRound('evaluation')}
                     disabled={actionLoading}
-                    className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs shadow-md flex items-center gap-1.5"
+                    className="px-5 py-2.5 rounded-xl bg-[#18181c] hover:bg-[#222229] text-white border border-[#2d2d36] font-semibold text-xs shadow-md flex items-center gap-1.5"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" /> Conclude Debugging & Evaluate
                   </button>
@@ -354,13 +354,13 @@ export default function RoundManager() {
                   <div className="flex items-center gap-2">
                     <Link
                       to={`/organizer/contests/${eventId}/evaluations`}
-                      className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs shadow-sm flex items-center gap-1.5"
+                      className="px-4 py-2.5 rounded-xl bg-[#18181c] hover:bg-[#222229] text-white border border-[#2d2d36] font-semibold text-xs shadow-sm flex items-center gap-1.5"
                     >
                       <Award className="w-3.5 h-3.5" /> Verify Submissions
                     </Link>
                     <Link
                       to={`/organizer/contests/${eventId}/leaderboard`}
-                      className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs shadow-md shadow-indigo-600/30 flex items-center gap-1.5"
+                      className="px-4 py-2.5 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold font-semibold text-xs shadow-md shadow-[#facc15]/15 flex items-center gap-1.5"
                     >
                       Decide Advancement <ArrowRight className="w-3.5 h-3.5" />
                     </Link>

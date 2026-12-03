@@ -139,8 +139,8 @@ export default function ParticipantManagement() {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Participant Management</h1>
-          <p className="text-xs text-slate-500 mt-1">
+          <h1 className="text-2xl font-extrabold text-white tracking-tight">Participant Management</h1>
+          <p className="text-xs text-zinc-400 mt-1">
             Enroll students individually or via CSV import, issue secure credentials, and manage enrollment
           </p>
         </div>
@@ -151,7 +151,7 @@ export default function ParticipantManagement() {
               setActionError('');
               setImportModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs shadow-sm transition-all"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#18181c] hover:bg-[#222229] text-white border border-[#2d2d36] font-semibold text-xs shadow-sm transition-all"
           >
             <Upload className="w-3.5 h-3.5" /> Import CSV
           </button>
@@ -160,7 +160,7 @@ export default function ParticipantManagement() {
               setActionError('');
               setAddModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs shadow-sm shadow-indigo-600/30 transition-all"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold font-semibold text-xs shadow-sm shadow-[#facc15]/15 transition-all"
           >
             <Plus className="w-3.5 h-3.5" /> Add Participant
           </button>
@@ -168,28 +168,28 @@ export default function ParticipantManagement() {
       </div>
 
       {/* Search Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+      <div className="bg-[#121215] p-4 rounded-2xl border border-[#27272e] shadow-sm flex items-center justify-between">
         <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+          <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-3" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by name, ID, or email..."
-            className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-indigo-600"
+            className="w-full pl-10 pr-4 py-2 rounded-xl border border-[#27272e] text-xs focus:outline-none focus:border-[#facc15]"
           />
         </div>
-        <span className="text-xs text-slate-500 font-medium">
-          Total Enrolled: <strong className="text-slate-800">{participants.length}</strong>
+        <span className="text-xs text-zinc-400 font-medium">
+          Total Enrolled: <strong className="text-zinc-100">{participants.length}</strong>
         </span>
       </div>
 
       {/* Participants Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-[#121215] rounded-2xl border border-[#27272e] shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
+              <tr className="bg-[#0e0e11] text-[11px] font-bold text-zinc-400 uppercase tracking-wider border-b border-[#27272e]">
                 <th className="py-3 px-4">Team / ID</th>
                 <th className="py-3 px-4">Name</th>
                 <th className="py-3 px-4 text-center">Language</th>
@@ -200,42 +200,42 @@ export default function ParticipantManagement() {
                 <th className="py-3 px-4 text-right pr-6">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
+            <tbody className="divide-y divide-[#1f1f24] text-sm">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-400 text-xs">
+                  <td colSpan={8} className="py-12 text-center text-zinc-500 text-xs">
                     No participants found. Add participants individually or import via CSV.
                   </td>
                 </tr>
               ) : (
                 filtered.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
+                  <tr key={p.id} className="hover:bg-[#0e0e11] transition-colors">
                     <td className="py-3 px-4">
-                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-[#18181c] text-zinc-300 border border-[#27272e]">
                         {p.participant_code}
                       </span>
                     </td>
                     <td className="py-3 px-4">
-                      <span className="font-semibold text-slate-900">{p.display_name}</span>
+                      <span className="font-semibold text-white">{p.display_name}</span>
                       {p.is_eliminated && (
-                        <span className="ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200">
+                        <span className="ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-200">
                           Eliminated R{p.eliminated_round}
                         </span>
                       )}
                     </td>
                     <td className="py-3 px-4 text-center">
-                      <span className="font-mono text-xs uppercase font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">
+                      <span className="font-mono text-xs uppercase font-bold px-2 py-0.5 rounded bg-[#facc15]/15 text-[#facc15] border border-[#facc15]/25">
                         {p.preferred_language || 'any'}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-center">
-                      <span className="text-xs font-mono font-medium text-slate-700">{p.bug_submissions_count || 0}</span>
+                      <span className="text-xs font-mono font-medium text-zinc-300">{p.bug_submissions_count || 0}</span>
                     </td>
                     <td className="py-3 px-4 text-center">
-                      <span className="text-xs font-mono font-medium text-slate-700">{p.debug_submissions_count || 0}</span>
+                      <span className="text-xs font-mono font-medium text-zinc-300">{p.debug_submissions_count || 0}</span>
                     </td>
                     <td className="py-3 px-4 text-center">
-                      <span className="text-xs font-mono font-bold text-indigo-600">{parseFloat(p.total_score || 0).toFixed(1)}</span>
+                      <span className="text-xs font-mono font-bold text-[#facc15]">{parseFloat(p.total_score || 0).toFixed(1)}</span>
                     </td>
                     <td className="py-3 px-4 text-center">
                       <select
@@ -243,10 +243,10 @@ export default function ParticipantManagement() {
                         onChange={(e) => handleStatusChange(p.id, e.target.value)}
                         className={`text-xs font-semibold px-2.5 py-1 rounded-full border focus:outline-none ${
                           p.status === 'active'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-200'
                             : p.status === 'inactive'
-                            ? 'bg-slate-100 text-slate-600 border-slate-200'
-                            : 'bg-rose-50 text-rose-700 border-rose-200'
+                            ? 'bg-[#18181c] text-zinc-300 border border-[#27272e] border-[#27272e]'
+                            : 'bg-rose-500/15 text-rose-300 border-rose-200'
                         }`}
                       >
                         <option value="active">Active</option>
@@ -266,7 +266,7 @@ export default function ParticipantManagement() {
                             }
                           }
                         }}
-                        className="p-1 rounded text-slate-400 hover:text-rose-600 transition-colors"
+                        className="p-1 rounded text-zinc-500 hover:text-rose-400 transition-colors"
                         title="Delete Participant"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -283,25 +283,25 @@ export default function ParticipantManagement() {
       {/* Add Single Participant Modal */}
       {addModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full p-6 sm:p-8 relative">
+          <div className="bg-[#121215] rounded-3xl border border-[#27272e] shadow-2xl max-w-md w-full p-6 sm:p-8 relative">
             <button
               onClick={() => setAddModalOpen(false)}
-              className="absolute top-5 right-5 p-1 rounded-lg text-slate-400 hover:text-slate-600"
+              className="absolute top-5 right-5 p-1 rounded-lg text-zinc-500 hover:text-zinc-400"
             >
               <X className="w-5 h-5" />
             </button>
-            <h3 className="text-lg font-bold text-slate-900 mb-1">Add Participant</h3>
-            <p className="text-xs text-slate-500 mb-6">Generates a unique Participant ID and secure Access Code.</p>
+            <h3 className="text-lg font-bold text-white mb-1">Add Participant</h3>
+            <p className="text-xs text-zinc-400 mb-6">Generates a unique Participant ID and secure Access Code.</p>
 
             {actionError && (
-              <div className="mb-4 p-3 rounded-xl bg-rose-50 text-rose-600 text-xs border border-rose-200">
+              <div className="mb-4 p-3 rounded-xl bg-rose-500/15 text-rose-300 text-xs border border-rose-200">
                 {actionError}
               </div>
             )}
 
             <form onSubmit={handleAddSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1">
                   Display Name *
                 </label>
                 <input
@@ -310,12 +310,12 @@ export default function ParticipantManagement() {
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="e.g. Alex Morgan"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-600"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#27272e] text-sm focus:outline-none focus:border-[#facc15]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1">
                   Email Address (Optional)
                 </label>
                 <input
@@ -323,14 +323,14 @@ export default function ParticipantManagement() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="alex@college.edu"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-600"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#27272e] text-sm focus:outline-none focus:border-[#facc15]"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={isSubmitting || !displayName.trim()}
-                className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs shadow-md transition-all mt-2"
+                className="w-full py-2.5 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold font-semibold text-xs shadow-md transition-all mt-2"
               >
                 {isSubmitting ? 'Creating...' : 'Create Participant & Issue Code'}
               </button>
@@ -342,27 +342,27 @@ export default function ParticipantManagement() {
       {/* CSV Import Modal */}
       {importModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 sm:p-8 relative">
+          <div className="bg-[#121215] rounded-3xl border border-[#27272e] shadow-2xl max-w-lg w-full p-6 sm:p-8 relative">
             <button
               onClick={() => setImportModalOpen(false)}
-              className="absolute top-5 right-5 p-1 rounded-lg text-slate-400 hover:text-slate-600"
+              className="absolute top-5 right-5 p-1 rounded-lg text-zinc-500 hover:text-zinc-400"
             >
               <X className="w-5 h-5" />
             </button>
-            <h3 className="text-lg font-bold text-slate-900 mb-1">Import Participants from CSV</h3>
-            <p className="text-xs text-slate-500 mb-4">
+            <h3 className="text-lg font-bold text-white mb-1">Import Participants from CSV</h3>
+            <p className="text-xs text-zinc-400 mb-4">
               Paste rows formatted as <code>Name, Email</code> (one per line). Access codes will be automatically generated.
             </p>
 
             {actionError && (
-              <div className="mb-4 p-3 rounded-xl bg-rose-50 text-rose-600 text-xs border border-rose-200">
+              <div className="mb-4 p-3 rounded-xl bg-rose-500/15 text-rose-300 text-xs border border-rose-200">
                 {actionError}
               </div>
             )}
 
             <form onSubmit={handleImportSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1">
                   CSV Data (Name, Email)
                 </label>
                 <textarea
@@ -371,14 +371,14 @@ export default function ParticipantManagement() {
                   value={csvText}
                   onChange={(e) => setCsvText(e.target.value)}
                   placeholder={`Alice Smith, alice@college.edu\nBob Jones, bob@college.edu\nCharlie Brown`}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-mono focus:outline-none focus:border-indigo-600 resize-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#27272e] text-xs font-mono focus:outline-none focus:border-[#facc15] resize-none"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={isSubmitting || !csvText.trim()}
-                className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs shadow-md transition-all"
+                className="w-full py-2.5 rounded-xl bg-[#18181c] hover:bg-[#222229] text-white border border-[#2d2d36] font-semibold text-xs shadow-md transition-all"
               >
                 {isSubmitting ? 'Importing...' : 'Batch Import & Generate Credentials'}
               </button>
@@ -390,36 +390,36 @@ export default function ParticipantManagement() {
       {/* One-Time Credentials Export Modal */}
       {credentialsModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-2xl w-full p-6 sm:p-8 relative max-h-[85vh] flex flex-col">
+          <div className="bg-[#121215] rounded-3xl border border-[#27272e] shadow-2xl max-w-2xl w-full p-6 sm:p-8 relative max-h-[85vh] flex flex-col">
             <button
               onClick={() => setCredentialsModalOpen(false)}
-              className="absolute top-5 right-5 p-1 rounded-lg text-slate-400 hover:text-slate-600"
+              className="absolute top-5 right-5 p-1 rounded-lg text-zinc-500 hover:text-zinc-400"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <div className="flex items-center gap-2 text-emerald-600 font-bold text-base mb-1">
+            <div className="flex items-center gap-2 text-emerald-400 font-bold text-base mb-1">
               <CheckCircle2 className="w-5 h-5" /> Credentials Issued Successfully!
             </div>
-            <p className="text-xs text-slate-500 mb-4">
+            <p className="text-xs text-zinc-400 mb-4">
               Copy or export these credentials now to distribute to your participants. Plain access codes are hashed and cannot be displayed again.
             </p>
 
-            <div className="flex-1 overflow-y-auto border border-slate-200 rounded-2xl mb-4">
+            <div className="flex-1 overflow-y-auto border border-[#27272e] rounded-2xl mb-4">
               <table className="w-full text-left text-xs font-mono">
-                <thead className="bg-slate-50 text-[11px] text-slate-600 uppercase border-b border-slate-200 sticky top-0">
+                <thead className="bg-[#0e0e11] text-[11px] text-zinc-400 uppercase border-b border-[#27272e] sticky top-0">
                   <tr>
                     <th className="py-2.5 px-3">Participant ID</th>
                     <th className="py-2.5 px-3">Name</th>
                     <th className="py-2.5 px-3">Access Code</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#1f1f24]">
                   {generatedCredentials.map((c) => (
                     <tr key={c.participant_code}>
-                      <td className="py-2 px-3 font-bold text-indigo-600">{c.participant_code}</td>
-                      <td className="py-2 px-3 font-sans text-slate-800">{c.display_name}</td>
-                      <td className="py-2 px-3 font-bold text-emerald-600">{c.access_code}</td>
+                      <td className="py-2 px-3 font-bold text-[#facc15]">{c.participant_code}</td>
+                      <td className="py-2 px-3 font-sans text-zinc-100">{c.display_name}</td>
+                      <td className="py-2 px-3 font-bold text-emerald-400">{c.access_code}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -435,13 +435,13 @@ export default function ParticipantManagement() {
                   navigator.clipboard.writeText(text);
                   alert('Copied credentials to clipboard!');
                 }}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"
+                className="px-4 py-2 rounded-xl bg-[#18181c] hover:bg-[#222229] text-zinc-200 border border-[#27272e] text-xs font-semibold"
               >
                 Copy to Clipboard
               </button>
               <button
                 onClick={() => setCredentialsModalOpen(false)}
-                className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
+                className="px-5 py-2 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold text-xs font-semibold"
               >
                 Done
               </button>

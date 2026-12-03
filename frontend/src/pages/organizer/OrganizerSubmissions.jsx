@@ -68,8 +68,8 @@ export default function OrganizerSubmissions() {
     <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Submissions Monitor</h1>
-          <p className="text-xs text-slate-500 mt-1">
+          <h1 className="text-2xl font-extrabold text-white tracking-tight">Submissions Monitor</h1>
+          <p className="text-xs text-zinc-400 mt-1">
             Real-time feed of participant debugging solutions and automated test pass rates
           </p>
         </div>
@@ -78,7 +78,7 @@ export default function OrganizerSubmissions() {
           <select
             value={selectedRoundId}
             onChange={(e) => setSelectedRoundId(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white focus:outline-none"
+            className="px-3 py-2 rounded-xl border border-[#27272e] text-xs font-bold bg-[#121215] focus:outline-none"
           >
             {rounds.map((r) => (
               <option key={r.id} value={r.id}>
@@ -90,11 +90,11 @@ export default function OrganizerSubmissions() {
       </div>
 
       {/* Submissions Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-[#121215] rounded-2xl border border-[#27272e] shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
+              <tr className="bg-[#0e0e11] text-[11px] font-bold text-zinc-400 uppercase tracking-wider border-b border-[#27272e]">
                 <th className="py-3 px-4">Participant Code</th>
                 <th className="py-3 px-4">Debugger Name</th>
                 <th className="py-3 px-4">Challenge</th>
@@ -104,41 +104,41 @@ export default function OrganizerSubmissions() {
                 <th className="py-3 px-4 text-right pr-6">Inspect Code</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
+            <tbody className="divide-y divide-[#1f1f24] text-sm">
               {evaluations.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400 text-xs">
+                  <td colSpan={7} className="py-12 text-center text-zinc-500 text-xs">
                     No debugging submissions recorded in this round yet.
                   </td>
                 </tr>
               ) : (
                 evaluations.map((ev) => (
-                  <tr key={ev.id} className="hover:bg-slate-50/80 transition-colors">
+                  <tr key={ev.id} className="hover:bg-[#0e0e11] transition-colors">
                     <td className="py-3 px-4">
-                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-[#18181c] text-zinc-300 border border-[#27272e]">
                         {ev.participant_code}
                       </span>
                     </td>
-                    <td className="py-3 px-4 font-semibold text-slate-900">{ev.participant_name}</td>
-                    <td className="py-3 px-4 text-xs text-slate-600 font-medium">{ev.challenge_title}</td>
+                    <td className="py-3 px-4 font-semibold text-white">{ev.participant_name}</td>
+                    <td className="py-3 px-4 text-xs text-zinc-400 font-medium">{ev.challenge_title}</td>
                     <td className="py-3 px-4 text-center">
-                      <span className="font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">
+                      <span className="font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-[#facc15]/15 text-[#facc15] border border-[#facc15]/25">
                         {ev.language}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-center font-mono font-bold text-indigo-600">
+                    <td className="py-3 px-4 text-center font-mono font-bold text-[#facc15]">
                       {parseFloat(ev.automated_score || 0).toFixed(1)} / 60
                     </td>
                     <td className="py-3 px-4 text-center">
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-200">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-400" />
                         {ev.test_cases_passed} / {ev.total_test_cases} Passed
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right pr-6">
                       <button
                         onClick={() => openPreview(ev.id)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#18181c] hover:bg-[#222229] text-zinc-200 border border-[#27272e] text-xs font-semibold transition-colors"
                       >
                         <Eye className="w-3.5 h-3.5" /> View Code
                       </button>
@@ -154,23 +154,23 @@ export default function OrganizerSubmissions() {
       {/* Code Inspection Modal */}
       {previewModalOpen && previewData && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-4xl w-full p-6 sm:p-8 relative max-h-[90vh] flex flex-col">
+          <div className="bg-[#121215] rounded-3xl border border-[#27272e] shadow-2xl max-w-4xl w-full p-6 sm:p-8 relative max-h-[90vh] flex flex-col">
             <button
               onClick={() => setPreviewModalOpen(false)}
-              className="absolute top-5 right-5 p-1 rounded-lg text-slate-400 hover:text-slate-600"
+              className="absolute top-5 right-5 p-1 rounded-lg text-zinc-500 hover:text-zinc-400"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-lg font-bold text-slate-900 mb-1">
+            <h3 className="text-lg font-bold text-white mb-1">
               Submission Review: {previewData.evaluation?.participant_name} ({previewData.evaluation?.participant_code})
             </h3>
-            <p className="text-xs text-slate-500 mb-4">{previewData.evaluation?.challenge_title}</p>
+            <p className="text-xs text-zinc-400 mb-4">{previewData.evaluation?.challenge_title}</p>
 
             <div className="flex-1 overflow-y-auto space-y-4 pr-1">
               {/* Corrected Code */}
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-700 block mb-1">
+                <span className="text-xs font-bold uppercase tracking-wider text-zinc-300 block mb-1">
                   Corrected Code Submitted:
                 </span>
                 <CodeEditor
@@ -184,19 +184,19 @@ export default function OrganizerSubmissions() {
 
               {/* Bug Explanation */}
               {previewData.evaluation?.bug_explanation && (
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-xs font-bold text-slate-700 block mb-1">Participant Bug Explanation:</span>
-                  <p className="text-xs text-slate-600 leading-relaxed font-sans whitespace-pre-wrap">
+                <div className="p-4 rounded-xl bg-[#0e0e11] border border-[#27272e]">
+                  <span className="text-xs font-bold text-zinc-300 block mb-1">Participant Bug Explanation:</span>
+                  <p className="text-xs text-zinc-400 leading-relaxed font-sans whitespace-pre-wrap">
                     {previewData.evaluation.bug_explanation}
                   </p>
                 </div>
               )}
             </div>
 
-            <div className="flex justify-end pt-4 border-t border-slate-100">
+            <div className="flex justify-end pt-4 border-t border-[#1f1f24]">
               <button
                 onClick={() => setPreviewModalOpen(false)}
-                className="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold"
+                className="px-5 py-2 rounded-xl bg-[#121215] text-white border border-[#27272e] text-xs font-semibold"
               >
                 Close
               </button>

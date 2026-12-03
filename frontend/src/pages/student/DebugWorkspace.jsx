@@ -114,11 +114,11 @@ export default function DebugWorkspace() {
   if (loading) return <Loading message="Entering anonymous debugging arena..." />;
   if (!taskData?.task) {
     return (
-      <div className="p-8 text-center max-w-md mx-auto my-12 bg-white rounded-3xl border border-slate-200">
-        <ShieldCheck className="w-10 h-10 text-slate-400 mx-auto mb-3" />
-        <h2 className="text-base font-bold text-slate-900">No Debugging Task Available</h2>
-        <p className="text-xs text-slate-500 mt-1 mb-4">{taskData?.message || 'Round is not in Debugging stage.'}</p>
-        <Link to="/student/dashboard" className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">
+      <div className="p-8 text-center max-w-md mx-auto my-12 bg-[#121215] rounded-3xl border border-[#27272e]">
+        <ShieldCheck className="w-10 h-10 text-zinc-500 mx-auto mb-3" />
+        <h2 className="text-base font-bold text-white">No Debugging Task Available</h2>
+        <p className="text-xs text-zinc-400 mt-1 mb-4">{taskData?.message || 'Round is not in Debugging stage.'}</p>
+        <Link to="/student/dashboard" className="px-4 py-2 rounded-xl bg-[#121215] text-white border border-[#27272e] text-xs font-semibold">
           Return to Dashboard
         </Link>
       </div>
@@ -130,30 +130,30 @@ export default function DebugWorkspace() {
   return (
     <div className="p-4 sm:p-6 max-w-[1700px] mx-auto space-y-4">
       {/* Workspace Header Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-[#121215] rounded-2xl border border-[#27272e] p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Link
             to="/student/dashboard"
-            className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 hover:text-slate-900 transition-colors"
+            className="p-2 rounded-xl hover:bg-[#18181c] text-zinc-400 hover:text-white transition-colors"
           >
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-mono font-bold uppercase px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">
+              <span className="text-xs font-mono font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">
                 {task.language}
               </span>
-              <span className="text-xs font-bold text-slate-400">• Round {round?.round_number} Stage 2 (Repair)</span>
-              <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold">
+              <span className="text-xs font-bold text-zinc-500">• Round {round?.round_number} Stage 2 (Repair)</span>
+              <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#18181c] text-zinc-300 border border-[#27272e] font-semibold">
                 Anonymous ID: {task.anonymous_challenge_id}
               </span>
               {task.inserted_errors_count && (
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#facc15]/15 text-[#facc15] border border-amber-200">
                   {task.inserted_errors_count} Inserted Change(s) to Find
                 </span>
               )}
             </div>
-            <h1 className="text-lg font-bold text-slate-900 mt-0.5">{task.title}</h1>
+            <h1 className="text-lg font-bold text-white mt-0.5">{task.title}</h1>
           </div>
         </div>
 
@@ -168,7 +168,7 @@ export default function DebugWorkspace() {
           <button
             onClick={handleRunCode}
             disabled={isRunning}
-            className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-semibold text-xs shadow-sm flex items-center gap-1.5 transition-all"
+            className="px-4 py-2 rounded-xl bg-[#18181c] hover:bg-[#222229] disabled:opacity-50 text-white border border-[#2d2d36] font-semibold text-xs shadow-sm flex items-center gap-1.5 transition-all"
           >
             <Play className={`w-3.5 h-3.5 ${isRunning ? 'animate-spin' : 'fill-current'}`} />
             {isRunning ? 'Running...' : 'Run Code'}
@@ -177,10 +177,10 @@ export default function DebugWorkspace() {
           <button
             onClick={handleSubmitDebugSolution}
             disabled={isSubmitting || submitted}
-            className={`px-5 py-2 rounded-xl text-white font-bold text-xs shadow-md flex items-center gap-1.5 transition-all ${
+            className={`px-5 py-2 rounded-xl font-bold text-xs shadow-md flex items-center gap-1.5 transition-all ${
               submitted
-                ? 'bg-emerald-600 cursor-default'
-                : 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/30'
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-default'
+                : 'bg-[#facc15] hover:bg-[#fde047] text-black font-bold shadow-[#facc15]/20'
             }`}
           >
             {submitted ? (
@@ -199,7 +199,7 @@ export default function DebugWorkspace() {
       </div>
 
       {errorMsg && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs flex items-center gap-2">
+        <div className="p-3.5 rounded-xl bg-rose-950/40 border border-rose-500/30 text-rose-400 text-xs flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
@@ -207,10 +207,10 @@ export default function DebugWorkspace() {
 
       {evalResult && (
         <div className={`p-4 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-4 ${
-          evalResult.isFullyFixed ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-indigo-50 border-indigo-200 text-indigo-900'
+          evalResult.isFullyFixed ? 'bg-emerald-950/40 border-emerald-500/30 text-emerald-200' : 'bg-[#facc15]/10 border-[#facc15]/30 text-zinc-200'
         }`}>
           <div className="flex items-center gap-2 font-bold">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
             <span>
               {evalResult.isFullyFixed
                 ? 'All Tests Passed — 0 Unresolved Errors!'
@@ -228,29 +228,29 @@ export default function DebugWorkspace() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Left Column: Challenge Specs & Instructions (4 cols) */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4 max-h-[calc(100vh-16rem)] overflow-y-auto">
+          <div className="bg-[#121215] rounded-2xl border border-[#27272e] p-5 shadow-sm space-y-4 max-h-[calc(100vh-16rem)] overflow-y-auto">
             <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 block mb-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 block mb-1">
                 Debugging Task
               </span>
-              <p className="text-xs text-slate-700 leading-relaxed font-sans bg-emerald-50/50 p-3 rounded-xl border border-emerald-100">
+              <p className="text-xs text-zinc-300 leading-relaxed font-sans bg-emerald-950/30 p-3 rounded-xl border border-emerald-500/25">
                 You have received an <strong>anonymously swapped program</strong>. Your peer modified this code to introduce bugs. Analyze the implementation, spot the errors, fix them, and explain the bug below.
               </p>
             </div>
 
             <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 block mb-1">
                 Problem Requirements
               </span>
-              <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">{task.description}</p>
+              <p className="text-xs text-zinc-300 leading-relaxed whitespace-pre-wrap">{task.description}</p>
             </div>
 
             {task.input_format && (
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 block mb-1">
                   Expected Input Format
                 </span>
-                <p className="text-xs text-slate-700 whitespace-pre-wrap font-mono bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                <p className="text-xs text-zinc-300 whitespace-pre-wrap font-mono bg-[#0e0e11] p-2.5 rounded-lg border border-[#1f1f24]">
                   {task.input_format}
                 </p>
               </div>
@@ -258,10 +258,10 @@ export default function DebugWorkspace() {
 
             {task.expected_output && (
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 block mb-1">
                   Expected Output Format
                 </span>
-                <p className="text-xs text-slate-700 whitespace-pre-wrap font-mono bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                <p className="text-xs text-zinc-300 whitespace-pre-wrap font-mono bg-[#0e0e11] p-2.5 rounded-lg border border-[#1f1f24]">
                   {task.expected_output}
                 </p>
               </div>
@@ -270,18 +270,18 @@ export default function DebugWorkspace() {
             {/* Public Test Cases Preview */}
             {task.public_test_cases?.length > 0 && (
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 block mb-2">
                   Sample Public Test Cases
                 </span>
                 <div className="space-y-2">
                   {task.public_test_cases.map((tc, idx) => (
-                    <div key={tc.id || idx} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono space-y-1">
-                      <span className="text-[10px] text-slate-400 font-sans block font-bold">Sample #{idx + 1}</span>
-                      <div className="text-slate-600">
-                        Input: <span className="text-slate-900 font-bold">{tc.input_data}</span>
+                    <div key={tc.id || idx} className="p-3 rounded-xl bg-[#0e0e11] border border-[#27272e] text-xs font-mono space-y-1">
+                      <span className="text-[10px] text-zinc-500 font-sans block font-bold">Sample #{idx + 1}</span>
+                      <div className="text-zinc-400">
+                        Input: <span className="text-white font-bold">{tc.input_data}</span>
                       </div>
-                      <div className="text-slate-600">
-                        Output: <span className="text-emerald-600 font-bold">{tc.expected_output}</span>
+                      <div className="text-zinc-400">
+                        Output: <span className="text-emerald-400 font-bold">{tc.expected_output}</span>
                       </div>
                     </div>
                   ))}
@@ -303,8 +303,8 @@ export default function DebugWorkspace() {
           />
 
           {/* Bug Explanation Input Box */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+          <div className="bg-[#121215] rounded-2xl border border-[#27272e] p-4 shadow-sm">
+            <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1">
               Bug Explanation & Debugging Rationale (Worth up to 20 Marks)
             </label>
             <textarea
@@ -313,7 +313,7 @@ export default function DebugWorkspace() {
               value={bugExplanation}
               onChange={(e) => setBugExplanation(e.target.value)}
               placeholder="Explain where the bug was located in the received code, what caused it, and how your fix resolves it..."
-              className="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-sans focus:outline-none focus:border-indigo-600 resize-none disabled:bg-slate-50"
+              className="w-full p-2.5 rounded-xl border border-[#27272e] text-xs font-sans focus:outline-none focus:border-[#facc15] resize-none disabled:bg-[#0e0e11]"
             />
           </div>
 
