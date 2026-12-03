@@ -153,15 +153,9 @@ export default function Navbar() {
                 </Link>
                 <Link
                   to="/login"
-                  className="px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors"
-                >
-                  Organizer Login
-                </Link>
-                <Link
-                  to="/register"
                   className="px-4 py-1.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm shadow-indigo-600/30 transition-all hover:shadow-indigo-600/50"
                 >
-                  Become Organizer
+                  Organizer Login
                 </Link>
               </div>
             )}
@@ -227,16 +221,9 @@ export default function Navbar() {
               <Link
                 to="/login"
                 onClick={() => setMobileMenuOpen(false)}
-                className="block text-center py-2 rounded-lg bg-slate-800 text-slate-200 text-sm font-medium"
-              >
-                Organizer Login
-              </Link>
-              <Link
-                to="/register"
-                onClick={() => setMobileMenuOpen(false)}
                 className="block text-center py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold"
               >
-                Become Organizer
+                Organizer Login (Sign In / Sign Up)
               </Link>
             </div>
           )}

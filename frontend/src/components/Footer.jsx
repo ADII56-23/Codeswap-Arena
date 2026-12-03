@@ -63,11 +63,6 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link to="/register" className="text-slate-300 hover:text-white transition-colors">
-                  Register Organizer
-                </Link>
-              </li>
-              <li>
                 <Link to="/organizer/create-contest" className="text-slate-300 hover:text-white transition-colors">
                   Create Contest
                 </Link>
