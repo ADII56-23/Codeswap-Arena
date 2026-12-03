@@ -55,15 +55,15 @@ export default function CodeEditor({
   return (
     <div className="flex flex-col rounded-xl overflow-hidden border border-[#27272e] bg-[#121215] shadow-xl">
       {/* Editor Header Bar */}
-      <div className="flex items-center justify-between px-4 py-2.5 bg-[#0e0e11] border-b border-[#1f1f24] text-zinc-300">
-        <div className="flex items-center gap-2.5">
-          <Code className="w-4 h-4 text-[#facc15]" />
-          <span className="text-sm font-semibold text-zinc-100">{title}</span>
-          <span className="text-xs uppercase font-mono px-2 py-0.5 rounded-full bg-[#18181c] text-[#facc15] border border-[#27272e]">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 bg-[#0e0e11] border-b border-[#1f1f24] text-zinc-300">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <Code className="w-4 h-4 text-[#facc15] shrink-0" />
+          <span className="text-xs sm:text-sm font-semibold text-zinc-100 truncate">{title}</span>
+          <span className="text-[11px] sm:text-xs uppercase font-mono px-2 py-0.5 rounded-full bg-[#18181c] text-[#facc15] border border-[#27272e] shrink-0">
             {language}
           </span>
           {readOnly && (
-            <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-slate-800 text-amber-400 border border-slate-700">
+            <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-slate-800 text-amber-400 border border-slate-700 shrink-0">
               Read Only
             </span>
           )}

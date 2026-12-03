@@ -687,9 +687,9 @@ export default function CodeLibrary() {
                   <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider">
                     Original Source Code (~40 Lines Recommended) *
                   </label>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {!editingBlock && (
-                      <div className="flex items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-1">
                         {LANGUAGES.map((l) => {
                           const isCurrent = formData.language === l.id;
                           const hasCustom = customEditedLangs.includes(l.id);
@@ -769,7 +769,7 @@ export default function CodeLibrary() {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 text-xs font-mono">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
                         <div>
                           <span className="text-[10px] text-zinc-500 font-sans block mb-0.5">Standard Input:</span>
                           <textarea

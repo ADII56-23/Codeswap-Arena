@@ -39,7 +39,7 @@ export default function AdminDashboard() {
   const recentLogs = data?.recentLogs || [];
 
   return (
-    <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-8">
+    <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6 sm:space-y-8">
       <div>
         <div className="flex items-center gap-2 mb-1 text-xs font-bold uppercase tracking-wider text-[#facc15]">
           <Shield className="w-4 h-4" /> Superuser Platform Administration
@@ -51,7 +51,7 @@ export default function AdminDashboard() {
       </div>
 
       {/* Analytics Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         <div className="bg-[#121215] p-5 rounded-2xl border border-[#27272e] shadow-sm flex items-center justify-between">
           <div>
             <span className="text-xs font-bold text-zinc-500 uppercase tracking-wider">Total Organizers</span>

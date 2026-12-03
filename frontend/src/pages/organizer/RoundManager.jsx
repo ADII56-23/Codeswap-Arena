@@ -169,7 +169,7 @@ export default function RoundManager() {
   const currentStepIndex = selectedRound ? ROUND_STEPS.indexOf(selectedRound.status) : 0;
 
   return (
-    <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-8">
+    <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6 sm:space-y-8">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -180,7 +180,7 @@ export default function RoundManager() {
         </div>
 
         {/* Round Switcher Tabs */}
-        <div className="flex items-center gap-1.5 bg-[#18181c] p-1.5 rounded-2xl">
+        <div className="flex flex-wrap items-center gap-1.5 bg-[#18181c] p-1.5 rounded-2xl">
           {rounds.map((r) => (
             <button
               key={r.id}
@@ -224,7 +224,7 @@ export default function RoundManager() {
               </div>
 
               {/* Timer & Controls */}
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <Timer
                   initialSeconds={selectedRound.server_remaining_seconds ?? selectedRound.time_remaining_seconds ?? 0}
                   isPaused={Boolean(selectedRound.timer_paused_at)}

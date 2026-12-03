@@ -1,0 +1,9 @@
+{
+  "ignore": [
+    "data/*",
+    "data/**",
+    "node_modules/*",
+    "*.log"
+  ],
+  "delay": 500
+}

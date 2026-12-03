@@ -179,14 +179,14 @@ export default function BugIntroWorkspace() {
     <div className="p-4 sm:p-6 max-w-[1700px] mx-auto space-y-4">
       {/* Workspace Header Bar */}
       <div className="bg-[#121215] rounded-2xl border border-[#27272e] p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
           <Link
             to="/student/dashboard"
-            className="p-2 rounded-xl hover:bg-[#18181c] text-zinc-400 hover:text-white transition-colors"
+            className="p-2 rounded-xl hover:bg-[#18181c] text-zinc-400 hover:text-white transition-colors shrink-0"
           >
             <ArrowLeft className="w-5 h-5" />
           </Link>
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-mono font-bold uppercase px-2 py-0.5 rounded bg-[#facc15]/15 text-[#facc15] border border-[#facc15]/25">
                 {task.language}
@@ -285,9 +285,9 @@ export default function BugIntroWorkspace() {
 
       {/* Main 2-Column Responsive Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Left Column: Challenge Specs & Instructions (4 cols) */}
+        {/* Left Column: Challenge Specs & Instructions (5 cols) */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="bg-[#121215] rounded-2xl border border-[#27272e] p-5 shadow-sm space-y-4 max-h-[calc(100vh-16rem)] overflow-y-auto">
+          <div className="bg-[#121215] rounded-2xl border border-[#27272e] p-4 sm:p-5 shadow-sm space-y-4 lg:max-h-[calc(100vh-16rem)] lg:overflow-y-auto">
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#facc15] block mb-1">
                 Your Objective (~{diffStats.totalLines} lines provided)

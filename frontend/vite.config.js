@@ -1,7 +1,28 @@
-import { defineConfig } from 'vite';
+import { defineConfig, createLogger } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const BACKEND_TARGET = process.env.VITE_BACKEND_URL || 'http://127.0.0.1:5000';
+
+const logger = createLogger();
+const baseLoggerError = logger.error.bind(logger);
+logger.error = (msg, options) => {
+  const errCode = options?.error?.code;
+  const text = String(msg || '');
+  const isTransientWsProxyNoise =
+    (text.includes('ws proxy error:') || text.includes('ws proxy socket error:')) &&
+    (errCode === 'ECONNRESET' ||
+      errCode === 'ECONNABORTED' ||
+      errCode === 'EPIPE' ||
+      errCode === 'ECONNREFUSED' ||
+      text.includes('ECONNRESET') ||
+      text.includes('ECONNABORTED') ||
+      text.includes('ECONNREFUSED'));
+
+  if (isTransientWsProxyNoise) {
+    return;
+  }
+  baseLoggerError(msg, options);
+};
 
 function configureProxy(proxy) {
   proxy.on('error', (err, _req, res) => {
@@ -27,6 +48,7 @@ function configureProxy(proxy) {
 }
 
 export default defineConfig({
+  customLogger: logger,
   plugins: [react()],
   server: {
     port: 5173,

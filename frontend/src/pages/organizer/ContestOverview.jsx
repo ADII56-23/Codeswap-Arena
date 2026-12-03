@@ -112,7 +112,7 @@ export default function ContestOverview() {
       </div>
 
       {/* Metrics Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Link
           to={`/organizer/contests/${id}/participants`}
           className="bg-[#121215] p-5 rounded-2xl border border-[#27272e] hover:border-[#facc15]/40 shadow-sm transition-all group flex items-center justify-between"

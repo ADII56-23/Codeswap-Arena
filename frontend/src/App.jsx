@@ -52,9 +52,9 @@ function PortalLayout() {
   return (
     <div className="flex flex-col min-h-screen bg-[#0a0a0b] text-zinc-100">
       <Navbar />
-      <div className="flex flex-1">
+      <div className="flex flex-col lg:flex-row flex-1 min-w-0">
         <Sidebar />
-        <main className="flex-1 overflow-x-hidden bg-[#0a0a0b]">
+        <main className="flex-1 min-w-0 overflow-x-hidden bg-[#0a0a0b]">
           <Outlet />
         </main>
       </div>

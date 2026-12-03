@@ -70,7 +70,7 @@ export default function StudentDashboard() {
   const existingSubmission = taskData?.existingSubmission;
 
   return (
-    <div className="p-6 sm:p-10 max-w-5xl mx-auto space-y-8">
+    <div className="p-4 sm:p-8 lg:p-10 max-w-5xl mx-auto space-y-6 sm:space-y-8">
       {/* Welcome Banner */}
       <div className="bg-gradient-to-r from-[#121215] via-[#1a180d] to-[#0e0e11] text-white rounded-3xl p-6 sm:p-8 border border-[#222229] shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-6">
         <div>
@@ -101,7 +101,7 @@ export default function StudentDashboard() {
 
       {/* Dashboard Navigation Tabs (Under Welcome Banner) */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-[#121215] p-2 rounded-2xl border border-[#27272e]">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => setActiveTab('arena')}

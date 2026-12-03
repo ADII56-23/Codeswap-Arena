@@ -85,7 +85,7 @@ export default function StudentResults() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center text-xs">
                   <div className="p-2.5 rounded-xl bg-[#0e0e11] border border-[#1f1f24]">
                     <span className="text-[10px] text-zinc-500 block mb-0.5">Repair Time</span>
                     <span className="font-mono font-bold text-zinc-100">

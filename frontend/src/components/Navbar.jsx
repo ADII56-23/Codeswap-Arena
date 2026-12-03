@@ -215,6 +215,33 @@ export default function Navbar() {
               >
                 My Dashboard
               </Link>
+              {user?.role === 'participant' && (
+                <>
+                  <Link
+                    to="/student/history"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="block px-3 py-2 rounded-lg text-base font-medium text-zinc-300 hover:bg-[#18181c]"
+                  >
+                    Played History
+                  </Link>
+                  <Link
+                    to="/student/results"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="block px-3 py-2 rounded-lg text-base font-medium text-zinc-300 hover:bg-[#18181c]"
+                  >
+                    Results &amp; Standings
+                  </Link>
+                </>
+              )}
+              {user?.role === 'organizer' && (
+                <Link
+                  to="/organizer/code-library"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block px-3 py-2 rounded-lg text-base font-medium text-zinc-300 hover:bg-[#18181c]"
+                >
+                  Code Library
+                </Link>
+              )}
               <button
                 onClick={() => {
                   setMobileMenuOpen(false);
