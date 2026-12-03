@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { studentApi } from '../../services/api';
 import Timer from '../../components/Timer';
 import Loading from '../../components/Loading';
+import ParticipantHistoryPanel from '../../components/ParticipantHistoryPanel';
 import { formatRoundTitle } from '../../utils/roundLabel';
 import {
   Code2,
@@ -15,7 +16,8 @@ import {
   ShieldCheck,
   CheckCircle2,
   Sparkles,
-  Trophy
+  Trophy,
+  History
 } from 'lucide-react';
 
 export default function StudentDashboard() {
@@ -24,6 +26,7 @@ export default function StudentDashboard() {
   const [loading, setLoading] = useState(true);
   const [switchingLang, setSwitchingLang] = useState(false);
   const [langError, setLangError] = useState('');
+  const [activeTab, setActiveTab] = useState('arena'); // 'arena' | 'history'
 
   useEffect(() => {
     async function loadTask() {
@@ -96,7 +99,49 @@ export default function StudentDashboard() {
         </div>
       </div>
 
-      {/* Active Phase Card */}
+      {/* Dashboard Navigation Tabs (Under Welcome Banner) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#121215] p-2 rounded-2xl border border-[#27272e]">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setActiveTab('arena')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
+              activeTab === 'arena'
+                ? 'bg-[#facc15] text-black shadow-sm shadow-[#facc15]/20'
+                : 'text-zinc-400 hover:text-white hover:bg-[#18181c]'
+            }`}
+          >
+            <Code2 className="w-3.5 h-3.5" /> Active Stage
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('history')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
+              activeTab === 'history'
+                ? 'bg-[#facc15] text-black shadow-sm shadow-[#facc15]/20'
+                : 'text-zinc-400 hover:text-white hover:bg-[#18181c]'
+            }`}
+          >
+            <History className="w-3.5 h-3.5" /> Played History
+          </button>
+        </div>
+
+        <Link
+          to="/student/results"
+          className="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-300 hover:text-[#facc15] hover:bg-[#18181c] flex items-center gap-1.5 transition-colors"
+        >
+          <Trophy className="w-3.5 h-3.5 text-[#facc15]" /> Results &amp; Standings
+        </Link>
+      </div>
+
+      {activeTab === 'history' ? (
+        <ParticipantHistoryPanel
+          teamIdFallback={user?.participantCode || user?.participant_code || ''}
+          displayNameFallback={user?.name || user?.display_name || ''}
+        />
+      ) : (
+        <>
+          {/* Active Phase Card */}
       <div className="bg-[#121215] rounded-3xl border border-[#27272e] p-6 sm:p-8 shadow-sm space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#1f1f24] pb-5">
           <div>
@@ -242,6 +287,8 @@ export default function StudentDashboard() {
           </div>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 }

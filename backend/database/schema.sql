@@ -259,6 +259,31 @@ CREATE TABLE IF NOT EXISTS platform_settings (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS participant_game_history (
+    id UUID PRIMARY KEY,
+    team_id VARCHAR(50) NOT NULL,
+    participant_id UUID,
+    display_name VARCHAR(100),
+    event_id UUID,
+    event_name VARCHAR(255),
+    round_id UUID NOT NULL,
+    round_number INT,
+    round_name VARCHAR(255),
+    challenge_title VARCHAR(255),
+    language VARCHAR(50),
+    total_score DECIMAL(5,2),
+    test_cases_passed INT DEFAULT 0,
+    total_test_cases INT DEFAULT 0,
+    is_fully_fixed BOOLEAN DEFAULT FALSE,
+    time_taken_seconds INT DEFAULT 0,
+    stage_status VARCHAR(40) DEFAULT 'bug_introduced',
+    played_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(team_id, round_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_game_history_team ON participant_game_history(team_id);
+
 -- Essential Performance Indexes
 CREATE INDEX IF NOT EXISTS idx_events_organizer ON events(organizer_id);
 CREATE INDEX IF NOT EXISTS idx_events_visibility_status ON events(visibility, status);

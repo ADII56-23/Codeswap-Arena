@@ -292,6 +292,14 @@ async function submitModifiedCode(req, res) {
       [subId, round_id, eventId, participantId, code_block_id, modified_code, diffAnalysis.errorCount, JSON.stringify(diffAnalysis.changedLines)]
     );
 
+    await saveGameHistorySnapshot({
+      participantId,
+      eventId,
+      roundId: round_id,
+      codeBlockId: code_block_id,
+      stageStatus: 'bug_introduced',
+    });
+
     emitToContest(eventId, 'participant_submitted', {
       roundId: round_id,
       participantId,
@@ -388,6 +396,19 @@ async function submitDebuggingSolution(req, res) {
     } catch (evalErr) {
       console.error('[Automated Evaluation Background Error]:', evalErr.message);
     }
+
+    await saveGameHistorySnapshot({
+      participantId,
+      eventId,
+      roundId: round_id,
+      codeBlockId: code_block_id,
+      totalScore: evalSummary?.totalScore ?? null,
+      testCasesPassed: evalSummary?.testCasesPassed ?? 0,
+      totalTestCases: evalSummary?.totalTestCases ?? 0,
+      isFullyFixed: evalSummary?.isFullyFixed ?? false,
+      timeTakenSeconds,
+      stageStatus: evalSummary ? 'evaluated' : 'debug_submitted',
+    });
 
     emitToContest(eventId, 'participant_submitted', {
       roundId: round_id,
@@ -559,10 +580,194 @@ async function changeParticipantLanguage(req, res) {
   }
 }
 
+/**
+ * Persists round score summary keyed by the participant's assigned Team ID (participant_code)
+ * without storing submitted source code.
+ */
+async function saveGameHistorySnapshot({
+  participantId,
+  eventId,
+  roundId,
+  codeBlockId,
+  totalScore = null,
+  testCasesPassed = null,
+  totalTestCases = null,
+  isFullyFixed = null,
+  timeTakenSeconds = null,
+  stageStatus = 'bug_introduced',
+}) {
+  try {
+    const metaRes = await db.query(
+      `SELECT
+        p.participant_code,
+        p.display_name,
+        p.preferred_language,
+        e.name as event_name,
+        r.round_number,
+        r.round_name,
+        cb.title as challenge_title,
+        cb.language as block_language
+       FROM participants p
+       LEFT JOIN events e ON p.event_id = e.id
+       LEFT JOIN rounds r ON r.id = $2
+       LEFT JOIN code_blocks cb ON cb.id = $3
+       WHERE p.id = $1`,
+      [participantId, roundId, codeBlockId || null]
+    );
+    const meta = metaRes.rows[0];
+    if (!meta || !meta.participant_code) return;
+
+    await db.query(
+      `INSERT INTO participant_game_history (
+        id, team_id, participant_id, display_name, event_id, event_name,
+        round_id, round_number, round_name, challenge_title, language,
+        total_score, test_cases_passed, total_test_cases, is_fully_fixed,
+        time_taken_seconds, stage_status, played_at, updated_at
+      ) VALUES (
+        $1, $2, $3, $4, $5, $6,
+        $7, $8, $9, $10, $11,
+        $12, $13, $14, $15,
+        $16, $17, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+      )
+      ON CONFLICT (team_id, round_id)
+      DO UPDATE SET
+        participant_id = COALESCE(EXCLUDED.participant_id, participant_game_history.participant_id),
+        display_name = COALESCE(EXCLUDED.display_name, participant_game_history.display_name),
+        challenge_title = COALESCE(EXCLUDED.challenge_title, participant_game_history.challenge_title),
+        language = COALESCE(EXCLUDED.language, participant_game_history.language),
+        total_score = COALESCE(EXCLUDED.total_score, participant_game_history.total_score),
+        test_cases_passed = COALESCE(EXCLUDED.test_cases_passed, participant_game_history.test_cases_passed),
+        total_test_cases = COALESCE(EXCLUDED.total_test_cases, participant_game_history.total_test_cases),
+        is_fully_fixed = COALESCE(EXCLUDED.is_fully_fixed, participant_game_history.is_fully_fixed),
+        time_taken_seconds = COALESCE(EXCLUDED.time_taken_seconds, participant_game_history.time_taken_seconds),
+        stage_status = EXCLUDED.stage_status,
+        played_at = CURRENT_TIMESTAMP,
+        updated_at = CURRENT_TIMESTAMP`,
+      [
+        uuidv4(),
+        meta.participant_code,
+        participantId,
+        meta.display_name,
+        eventId,
+        meta.event_name,
+        roundId,
+        meta.round_number,
+        meta.round_name,
+        meta.challenge_title,
+        meta.block_language || meta.preferred_language || 'python',
+        totalScore,
+        testCasesPassed,
+        totalTestCases,
+        isFullyFixed,
+        timeTakenSeconds,
+        stageStatus,
+      ]
+    );
+  } catch (err) {
+    console.warn('[Save Game History Warning]:', err.message);
+  }
+}
+
+// GET /api/student/my-history (Fetch round score history saved under participant's assigned Team ID)
+async function getMyHistory(req, res) {
+  try {
+    const participantId = req.user.id;
+    const eventId = req.user.eventId;
+
+    const pRes = await db.query(
+      `SELECT participant_code, display_name FROM participants WHERE id = $1`,
+      [participantId]
+    );
+    const participant = pRes.rows[0];
+    const teamId = participant?.participant_code || req.user.participantCode || '';
+    const displayName = participant?.display_name || req.user.name || '';
+
+    // 1. Saved durable round score history rows scoped to this Team ID
+    const savedRes = await db.query(
+      `SELECT
+        id, team_id, participant_id, display_name, event_id, event_name,
+        round_id, round_number, round_name, challenge_title, language,
+        total_score, test_cases_passed, total_test_cases, is_fully_fixed,
+        time_taken_seconds, stage_status, played_at, updated_at
+       FROM participant_game_history
+       WHERE participant_id = $1
+          OR (UPPER(team_id) = UPPER($2) AND (event_id = $3 OR LOWER(COALESCE(display_name, '')) = LOWER($4)))
+       ORDER BY played_at DESC`,
+      [participantId, teamId, eventId, displayName]
+    );
+
+    const byRoundMap = new Map();
+    for (const row of savedRes.rows) {
+      byRoundMap.set(row.round_id, row);
+    }
+
+    // 2. Backfill / merge live round scores made prior to history table creation for this Team ID
+    const liveRes = await db.query(
+      `SELECT
+        r.id as round_id,
+        r.round_number,
+        r.round_name,
+        e.id as event_id,
+        e.name as event_name,
+        cb.title as challenge_title,
+        cb.language,
+        ds.id as debug_submission_id,
+        ds.time_taken_seconds,
+        ev.total_score,
+        ev.test_cases_passed,
+        ev.total_test_cases,
+        ev.is_fully_fixed,
+        COALESCE(ds.submission_time, ms.submission_time) as played_at
+       FROM rounds r
+       JOIN events e ON r.event_id = e.id
+       LEFT JOIN modification_submissions ms ON ms.round_id = r.id AND ms.participant_id = $1
+       LEFT JOIN debug_submissions ds ON ds.round_id = r.id AND ds.recipient_participant_id = $1
+       LEFT JOIN evaluations ev ON ev.round_id = r.id AND ev.participant_id = $1
+       LEFT JOIN code_blocks cb ON cb.id = COALESCE(ms.code_block_id, (SELECT ca.code_block_id FROM code_assignments ca WHERE ca.round_id = r.id AND ca.participant_id = $1 LIMIT 1))
+       WHERE r.event_id = $2 AND (ms.id IS NOT NULL OR ds.id IS NOT NULL OR ev.id IS NOT NULL)
+       ORDER BY r.round_number DESC`,
+      [participantId, eventId]
+    );
+
+    for (const row of liveRes.rows) {
+      if (!byRoundMap.has(row.round_id)) {
+        const stageStatus = row.total_score !== null && row.total_score !== undefined
+          ? 'evaluated'
+          : row.debug_submission_id
+          ? 'debug_submitted'
+          : 'bug_introduced';
+        const { debug_submission_id, ...scoreFields } = row;
+        byRoundMap.set(row.round_id, {
+          id: `${teamId}-${row.round_id}`,
+          team_id: teamId,
+          participant_id: participantId,
+          display_name: displayName,
+          ...scoreFields,
+          stage_status: stageStatus,
+        });
+      }
+    }
+
+    const history = Array.from(byRoundMap.values()).sort(
+      (a, b) => new Date(b.played_at || 0) - new Date(a.played_at || 0)
+    );
+
+    return success(res, {
+      teamId,
+      displayName,
+      history,
+    });
+  } catch (err) {
+    console.error('[Get My History Error]:', err);
+    return error(res, 'Failed to fetch played history.', 500, err.message);
+  }
+}
+
 module.exports = {
   getMyTask,
   changeParticipantLanguage,
   submitModifiedCode,
   submitDebuggingSolution,
-  getMyResults
+  getMyResults,
+  getMyHistory
 };

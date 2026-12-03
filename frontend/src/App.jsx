@@ -38,6 +38,7 @@ import StudentDashboard from './pages/student/StudentDashboard';
 import BugIntroWorkspace from './pages/student/BugIntroWorkspace';
 import DebugWorkspace from './pages/student/DebugWorkspace';
 import StudentResults from './pages/student/StudentResults';
+import StudentHistory from './pages/student/StudentHistory';
 
 // Admin Pages
 import AdminDashboard from './pages/admin/AdminDashboard';
@@ -124,6 +125,14 @@ export default function App() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/student/history"
+          element={
+            <ProtectedRoute allowedRoles={['participant']}>
+              <StudentHistory />
+            </ProtectedRoute>
+          }
+        />
       </Route>
 
       {/* Organizer Portal Pages (with Sidebar) */}
@@ -136,6 +145,7 @@ export default function App() {
       >
         <Route path="/organizer/dashboard" element={<OrganizerDashboard />} />
         <Route path="/organizer/contests" element={<MyContests />} />
+        <Route path="/organizer/code-library" element={<CodeLibrary />} />
         <Route path="/organizer/create-contest" element={<CreateContest />} />
         <Route path="/organizer/profile" element={<ProfileSettings />} />
 

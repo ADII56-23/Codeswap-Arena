@@ -167,6 +167,18 @@ async function reviewEvaluation(req, res) {
       ]
     );
 
+    try {
+      await db.query(
+        `UPDATE participant_game_history
+         SET total_score = $1,
+             is_fully_fixed = $2,
+             stage_status = 'evaluated',
+             updated_at = CURRENT_TIMESTAMP
+         WHERE participant_id = $3 AND round_id = $4`,
+        [newTotal, newFullyFixed, current.participant_id, current.round_id]
+      );
+    } catch (_) {}
+
     await logAudit({
       eventId: current.event_id,
       actorId: req.user.id,

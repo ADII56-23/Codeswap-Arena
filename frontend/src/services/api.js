@@ -72,6 +72,7 @@ export const codeBlockApi = {
   getCodeBlocks: (params) => api.get('/code-blocks', { params }),
   getCodeBlock: (id) => api.get(`/code-blocks/${id}`),
   createCodeBlock: (data) => api.post('/code-blocks', data),
+  assignFromLibrary: (id, data) => api.post(`/code-blocks/${id}/assign-to-contest`, data),
   updateCodeBlock: (id, data) => api.patch(`/code-blocks/${id}`, data),
   deleteCodeBlock: (id) => api.delete(`/code-blocks/${id}`),
 };
@@ -87,6 +88,7 @@ export const roundApi = {
   resumeRound: (id) => api.post(`/rounds/${id}/resume`),
   lockSubmissions: (id) => api.post(`/rounds/${id}/lock`),
   endRound: (id, data) => api.post(`/rounds/${id}/end`, data),
+  restartRound: (id) => api.post(`/rounds/${id}/restart`),
 };
 
 export const assignmentApi = {
@@ -110,6 +112,7 @@ export const studentApi = {
   submitModifiedCode: (data) => api.post('/submissions/modify', data),
   submitDebuggingSolution: (data) => api.post('/submissions/debug', data),
   getMyResults: () => api.get('/student/my-results'),
+  getMyHistory: () => api.get('/student/my-history'),
 };
 
 export const executionApi = {

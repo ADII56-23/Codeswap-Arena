@@ -15,7 +15,7 @@
   code, pre, .font-mono {
     font-family: 'JetBrains Mono', monospace;
   }
-  input:not([type="checkbox"]):not([type="radio"]), select, textarea {
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea:not(.inputarea) {
     background-color: #0a0a0b;
     color: #f4f4f5;
   }

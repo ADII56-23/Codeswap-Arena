@@ -390,6 +390,66 @@ async function endRound(req, res) {
   }
 }
 
+// POST /api/rounds/:id/restart (Reset round to preparation, reset timer, and clear round submissions/swaps/evaluations)
+async function restartRound(req, res) {
+  try {
+    const { id } = req.params;
+    const roundRes = await db.query(`SELECT * FROM rounds WHERE id = $1`, [id]);
+    if (roundRes.rows.length === 0) return error(res, 'Round not found.', 404);
+
+    const round = roundRes.rows[0];
+    const durationSeconds = (round.bug_intro_duration_minutes || 15) * 60;
+
+    // Delete dependent records in FK order (all reference parent tables with RESTRICT)
+    await db.query(`DELETE FROM evaluations WHERE round_id = $1`, [id]);
+    await db.query(`DELETE FROM debug_submissions WHERE round_id = $1`, [id]);
+    await db.query(`DELETE FROM swap_assignments WHERE round_id = $1`, [id]);
+    await db.query(`DELETE FROM modification_submissions WHERE round_id = $1`, [id]);
+    await db.query(`UPDATE code_assignments SET is_locked = FALSE WHERE round_id = $1`, [id]);
+    await db.query(
+      `UPDATE participants SET is_eliminated = FALSE, eliminated_round = NULL
+       WHERE event_id = $1 AND eliminated_round = $2`,
+      [round.event_id, round.round_number]
+    );
+
+    await db.query(
+      `UPDATE rounds
+       SET status = 'preparation',
+           bug_intro_start_time = NULL,
+           debug_start_time = NULL,
+           timer_paused_at = NULL,
+           time_remaining_seconds = $1,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2`,
+      [durationSeconds, id]
+    );
+
+    emitToContest(round.event_id, 'round_status_change', {
+      roundId: id,
+      status: 'preparation',
+      restarted: true,
+      durationSeconds
+    });
+
+    await logAudit({
+      eventId: round.event_id,
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      action: 'ROUND_RESTARTED',
+      details: { roundId: id, roundNumber: round.round_number }
+    });
+
+    return success(
+      res,
+      { id, status: 'preparation', durationSeconds },
+      `Round ${round.round_number} restarted to Preparation.`
+    );
+  } catch (err) {
+    console.error('[Restart Round Error]:', err);
+    return error(res, 'Failed to restart round.', 500, err.message);
+  }
+}
+
 module.exports = {
   getRoundsByEvent,
   createRound,
@@ -400,5 +460,6 @@ module.exports = {
   pauseRound,
   resumeRound,
   lockSubmissions,
-  endRound
+  endRound,
+  restartRound
 };

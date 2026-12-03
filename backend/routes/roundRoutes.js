@@ -17,5 +17,6 @@ router.post('/rounds/:id/pause', authenticate, requireOrganizer, checkRoundAcces
 router.post('/rounds/:id/resume', authenticate, requireOrganizer, checkRoundAccess('manage_rounds'), roundController.resumeRound);
 router.post('/rounds/:id/lock', authenticate, requireOrganizer, checkRoundAccess('manage_rounds'), roundController.lockSubmissions);
 router.post('/rounds/:id/end', authenticate, requireOrganizer, checkRoundAccess('manage_rounds'), roundController.endRound);
+router.post('/rounds/:id/restart', authenticate, requireOrganizer, checkRoundAccess('manage_rounds'), roundController.restartRound);
 
 module.exports = router;

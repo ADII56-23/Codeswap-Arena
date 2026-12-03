@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import Editor from '@monaco-editor/react';
 import { Copy, Check, RotateCcw, Code, ZoomIn, ZoomOut } from 'lucide-react';
 
@@ -21,8 +21,30 @@ export default function CodeEditor({
 }) {
   const [copied, setCopied] = useState(false);
   const [fontSize, setFontSize] = useState(14);
+  const monacoRef = useRef(null);
+  const editorRef = useRef(null);
 
   const monacoLang = LANGUAGE_MAP[language.toLowerCase()] || 'plaintext';
+
+  const handleEditorMount = (editor, monaco) => {
+    editorRef.current = editor;
+    monacoRef.current = monaco;
+    monaco.editor.remeasureFonts();
+
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        monaco.editor.remeasureFonts();
+        editor.layout();
+      });
+    }
+  };
+
+  useEffect(() => {
+    if (monacoRef.current) {
+      monacoRef.current.editor.remeasureFonts();
+      editorRef.current?.layout();
+    }
+  }, [fontSize]);
 
   const handleCopy = () => {
     navigator.clipboard.writeText(value);
@@ -50,6 +72,7 @@ export default function CodeEditor({
         <div className="flex items-center gap-1.5">
           {/* Font scale buttons */}
           <button
+            type="button"
             onClick={() => setFontSize((f) => Math.max(11, f - 1))}
             className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-750 transition-colors"
             title="Decrease Font"
@@ -58,6 +81,7 @@ export default function CodeEditor({
           </button>
           <span className="text-xs font-mono text-slate-400 w-5 text-center">{fontSize}</span>
           <button
+            type="button"
             onClick={() => setFontSize((f) => Math.min(22, f + 1))}
             className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-750 transition-colors"
             title="Increase Font"
@@ -69,6 +93,7 @@ export default function CodeEditor({
 
           {onReset && (
             <button
+              type="button"
               onClick={onReset}
               className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-750 transition-colors flex items-center gap-1 text-xs"
               title="Reset Code"
@@ -79,6 +104,7 @@ export default function CodeEditor({
           )}
 
           <button
+            type="button"
             onClick={handleCopy}
             className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-750 transition-colors flex items-center gap-1 text-xs"
             title="Copy Code"
@@ -95,14 +121,18 @@ export default function CodeEditor({
           height={height}
           language={monacoLang}
           value={value}
-          onChange={(val) => onChange && onChange(val || '')}
+          onMount={handleEditorMount}
+          onChange={(val) => onChange && onChange(val ?? '')}
           theme="vs-dark"
           options={{
             readOnly,
             fontSize,
-            fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+            fontFamily: "'JetBrains Mono', 'Consolas', 'Courier New', monospace",
+            fontLigatures: false,
+            disableMonospaceOptimizations: true,
             minimap: { enabled: false },
             scrollBeyondLastLine: false,
+            scrollBeyondLastColumn: 5,
             automaticLayout: true,
             tabSize: 4,
             lineNumbers: 'on',

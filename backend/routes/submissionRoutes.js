@@ -9,6 +9,7 @@ router.use(authenticate);
 router.get('/student/my-task', requireParticipant, submissionController.getMyTask);
 router.post('/student/change-language', requireParticipant, submissionController.changeParticipantLanguage);
 router.get('/student/my-results', requireParticipant, submissionController.getMyResults);
+router.get('/student/my-history', requireParticipant, submissionController.getMyHistory);
 
 // Submission actions
 router.post('/submissions/modify', requireParticipant, submissionController.submitModifiedCode);

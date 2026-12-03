@@ -137,6 +137,7 @@ export default function Sidebar() {
   const generalNav = [
     { name: 'Dashboard Overview', path: '/organizer/dashboard', icon: LayoutDashboard },
     { name: 'My Contests', path: '/organizer/contests', icon: Trophy },
+    { name: 'Code Library', path: '/organizer/code-library', icon: Code2 },
     { name: 'Create Contest', path: '/organizer/create-contest', icon: Sparkles },
     { name: 'Profile Settings', path: '/organizer/profile', icon: Settings },
   ];

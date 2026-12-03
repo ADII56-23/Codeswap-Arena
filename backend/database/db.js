@@ -43,9 +43,37 @@ async function initDb() {
     console.log(`[Database] Embedded PostgreSQL (PGlite) ready at ${dataDir}`);
   }
 
-  // Ensure forward-compatible columns exist on pre-existing databases
+  // Ensure forward-compatible columns & tables exist on pre-existing databases
   try {
     await exec(`ALTER TABLE code_blocks ADD COLUMN IF NOT EXISTS problem_group_id UUID;`);
+    await exec(`
+      CREATE TABLE IF NOT EXISTS participant_game_history (
+        id UUID PRIMARY KEY,
+        team_id VARCHAR(50) NOT NULL,
+        participant_id UUID,
+        display_name VARCHAR(100),
+        event_id UUID,
+        event_name VARCHAR(255),
+        round_id UUID NOT NULL,
+        round_number INT,
+        round_name VARCHAR(255),
+        challenge_title VARCHAR(255),
+        language VARCHAR(50),
+        total_score DECIMAL(5,2),
+        test_cases_passed INT DEFAULT 0,
+        total_test_cases INT DEFAULT 0,
+        is_fully_fixed BOOLEAN DEFAULT FALSE,
+        time_taken_seconds INT DEFAULT 0,
+        stage_status VARCHAR(40) DEFAULT 'bug_introduced',
+        played_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(team_id, round_id)
+      );
+      ALTER TABLE participant_game_history DROP COLUMN IF EXISTS bug_intro_code;
+      ALTER TABLE participant_game_history DROP COLUMN IF EXISTS error_count;
+      ALTER TABLE participant_game_history DROP COLUMN IF EXISTS debug_code;
+      ALTER TABLE participant_game_history DROP COLUMN IF EXISTS bug_explanation;
+    `);
   } catch (_) {}
 }
 

@@ -8,6 +8,7 @@ router.use(authenticate);
 router.get('/', codeBlockController.getCodeBlocks);
 router.get('/:id', codeBlockController.getCodeBlockById);
 router.post('/', codeBlockController.createCodeBlock);
+router.post('/:id/assign-to-contest', codeBlockController.assignFromLibrary);
 router.patch('/:id', codeBlockController.updateCodeBlock);
 router.delete('/:id', codeBlockController.deleteCodeBlock);
 

@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
-import { roundApi, assignmentApi } from '../../services/api';
+import { useParams, Link } from 'react-router-dom';
+import { roundApi, assignmentApi, codeBlockApi } from '../../services/api';
+import { formatRoundTitle } from '../../utils/roundLabel';
 import Loading from '../../components/Loading';
-import { GitBranch, Sparkles, CheckCircle2, Lock, AlertCircle, RefreshCw } from 'lucide-react';
+import { GitBranch, Sparkles, CheckCircle2, Lock, AlertCircle, Code2, X, Search, Send } from 'lucide-react';
 
 export default function ManualAssignments() {
   const { id: eventId } = useParams();
@@ -12,6 +13,14 @@ export default function ManualAssignments() {
   const [availableChallenges, setAvailableChallenges] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
+  // Fetch from Organizer Code Library modal state
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryBlocks, setLibraryBlocks] = useState([]);
+  const [libraryLoading, setLibraryLoading] = useState(false);
+  const [librarySearch, setLibrarySearch] = useState('');
+  const [fetchingBlockId, setFetchingBlockId] = useState('');
+  const [statusBanner, setStatusBanner] = useState('');
 
   // Fetch rounds for contest
   useEffect(() => {
@@ -87,6 +96,39 @@ export default function ManualAssignments() {
     }
   };
 
+  const openLibraryModal = async () => {
+    setLibraryOpen(true);
+    setLibraryLoading(true);
+    try {
+      const res = await codeBlockApi.getCodeBlocks();
+      if (res.success && res.data) {
+        setLibraryBlocks(res.data.codeBlocks || []);
+      }
+    } catch (err) {
+      alert(err.message || 'Failed to load organizer code library.');
+    } finally {
+      setLibraryLoading(false);
+    }
+  };
+
+  const handleFetchFromLibrary = async (block, assignToStudents) => {
+    setFetchingBlockId(block.id);
+    try {
+      const res = await codeBlockApi.assignFromLibrary(block.id, {
+        event_id: eventId,
+        round_id: assignToStudents ? selectedRoundId : null,
+        assign_to_students: assignToStudents,
+      });
+      setStatusBanner(res.message || 'Challenge fetched from library.');
+      setLibraryOpen(false);
+      await fetchAssignments();
+    } catch (err) {
+      alert(err.message || 'Failed to fetch challenge from library.');
+    } finally {
+      setFetchingBlockId('');
+    }
+  };
+
   if (loading) return <Loading message="Loading assignment matrix..." />;
 
   const allAssigned = assignments.length > 0 && assignments.every((a) => a.code_block_id);
@@ -112,11 +154,19 @@ export default function ManualAssignments() {
             >
               {rounds.map((r) => (
                 <option key={r.id} value={r.id}>
-                  Round {r.round_number}
+                  {formatRoundTitle(r)}
                 </option>
               ))}
             </select>
           )}
+
+          <button
+            type="button"
+            onClick={openLibraryModal}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#18181c] hover:bg-[#222229] text-[#facc15] border border-[#facc15]/30 font-semibold text-xs shadow-sm transition-all"
+          >
+            <Code2 className="w-3.5 h-3.5" /> Fetch from Code Library
+          </button>
 
           <button
             onClick={handleAutoDistribute}
@@ -136,18 +186,39 @@ export default function ManualAssignments() {
         </div>
       </div>
 
-      {availableChallenges.length === 0 && (
-        <div className="p-4 rounded-2xl bg-[#facc15]/10 border border-[#facc15]/30 text-[#facc15]/90 text-xs flex items-center justify-between">
+      {statusBanner && (
+        <div className="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-            <span>No challenges in this contest's code library yet. You must add challenges before assigning them.</span>
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{statusBanner}</span>
           </div>
-          <a
-            href={`/organizer/contests/${eventId}/code-blocks`}
-            className="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-semibold text-xs"
-          >
-            Add Challenges
-          </a>
+          <button type="button" onClick={() => setStatusBanner('')} className="text-emerald-400 hover:text-white">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {availableChallenges.length === 0 && (
+        <div className="p-4 rounded-2xl bg-[#facc15]/10 border border-[#facc15]/30 text-[#facc15]/90 text-xs flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-[#facc15] shrink-0" />
+            <span>No challenges in this contest&apos;s code library yet. Fetch one from your Organizer Code Library or create a new one.</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={openLibraryModal}
+              className="px-3 py-1.5 rounded-lg bg-[#facc15] hover:bg-[#fde047] text-black font-bold text-xs"
+            >
+              Fetch from Code Library
+            </button>
+            <Link
+              to={`/organizer/contests/${eventId}/code-blocks`}
+              className="px-3 py-1.5 rounded-lg bg-[#18181c] border border-[#27272e] text-zinc-200 font-semibold text-xs"
+            >
+              Contest Code Blocks
+            </Link>
+          </div>
         </div>
       )}
 
@@ -239,6 +310,111 @@ export default function ManualAssignments() {
           </table>
         </div>
       </div>
+
+      {/* Fetch from Organizer Code Library Modal */}
+      {libraryOpen && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-[#121215] rounded-3xl border border-[#27272e] shadow-2xl max-w-3xl w-full p-6 sm:p-7 relative max-h-[85vh] flex flex-col">
+            <button
+              type="button"
+              onClick={() => setLibraryOpen(false)}
+              className="absolute top-5 right-5 p-1 rounded-lg text-zinc-500 hover:text-white"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <h3 className="text-lg font-bold text-white mb-1">Fetch Challenge from Organizer Code Library</h3>
+            <p className="text-xs text-zinc-400 mb-4">
+              Pull reusable challenges into this contest or assign them immediately to active students in the selected round.
+            </p>
+
+            <div className="relative mb-4">
+              <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                value={librarySearch}
+                onChange={(e) => setLibrarySearch(e.target.value)}
+                placeholder="Search library challenges by title, language, or contest..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#0a0a0b] border border-[#27272e] text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#facc15]"
+              />
+            </div>
+
+            <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
+              {libraryLoading ? (
+                <div className="py-10 text-center text-xs text-zinc-400">Loading your Code Library...</div>
+              ) : (
+                (() => {
+                  const filtered = libraryBlocks.filter((b) => {
+                    if (!librarySearch.trim()) return true;
+                    const q = librarySearch.toLowerCase();
+                    return (
+                      (b.title || '').toLowerCase().includes(q) ||
+                      (b.language || '').toLowerCase().includes(q) ||
+                      (b.event_name || '').toLowerCase().includes(q)
+                    );
+                  });
+
+                  if (filtered.length === 0) {
+                    return (
+                      <div className="py-10 text-center text-xs text-zinc-500 space-y-2">
+                        <p>No matching challenges found in your Organizer Code Library.</p>
+                        <Link
+                          to="/organizer/code-library"
+                          className="inline-block px-3 py-1.5 rounded-lg bg-[#facc15] text-black font-bold text-xs"
+                        >
+                          Open Global Code Library
+                        </Link>
+                      </div>
+                    );
+                  }
+
+                  return filtered.map((b) => (
+                    <div
+                      key={b.id}
+                      className="p-4 rounded-2xl bg-[#0e0e11] border border-[#27272e] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-[#facc15]/15 text-[#facc15] border border-[#facc15]/25">
+                            {b.language}
+                          </span>
+                          <span className="text-[10px] uppercase font-bold text-zinc-400">
+                            {b.difficulty}
+                          </span>
+                          <span className="text-[11px] text-zinc-500 truncate">
+                            • {b.event_name || 'Standalone Library'}
+                          </span>
+                        </div>
+                        <p className="text-sm font-bold text-white truncate">{b.title}</p>
+                        <p className="text-xs text-zinc-400 line-clamp-1">{b.description}</p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={fetchingBlockId === b.id}
+                          onClick={() => handleFetchFromLibrary(b, false)}
+                          className="px-3 py-1.5 rounded-xl bg-[#18181c] hover:bg-[#222229] text-zinc-200 border border-[#27272e] text-xs font-semibold"
+                        >
+                          {fetchingBlockId === b.id ? 'Fetching...' : 'Add to Contest'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={fetchingBlockId === b.id || !selectedRoundId}
+                          onClick={() => handleFetchFromLibrary(b, true)}
+                          className="px-3 py-1.5 rounded-xl bg-[#facc15] hover:bg-[#fde047] disabled:opacity-50 text-black text-xs font-bold flex items-center gap-1"
+                        >
+                          <Send className="w-3 h-3" /> Fetch &amp; Assign All
+                        </button>
+                      </div>
+                    </div>
+                  ));
+                })()
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

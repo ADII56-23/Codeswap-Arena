@@ -15,7 +15,8 @@ import {
   Repeat2,
   Award,
   Plus,
-  AlertCircle
+  AlertCircle,
+  RotateCcw
 } from 'lucide-react';
 
 const ROUND_STEPS = [
@@ -146,6 +147,23 @@ export default function RoundManager() {
     }
   };
 
+  const handleRestartRound = async () => {
+    if (!selectedRound) return;
+    const confirmed = window.confirm(
+      `Restart Round ${selectedRound.round_number}? This will reset the round back to Preparation, restore the timer, and clear any submissions, swaps, or evaluations in this round.`
+    );
+    if (!confirmed) return;
+    setActionLoading(true);
+    try {
+      await roundApi.restartRound(selectedRound.id);
+      await fetchRounds();
+    } catch (err) {
+      alert(err.message || 'Failed to restart round.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   if (loading) return <Loading message="Loading competition rounds..." />;
 
   const currentStepIndex = selectedRound ? ROUND_STEPS.indexOf(selectedRound.status) : 0;
@@ -206,7 +224,7 @@ export default function RoundManager() {
               </div>
 
               {/* Timer & Controls */}
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 <Timer
                   initialSeconds={selectedRound.server_remaining_seconds ?? selectedRound.time_remaining_seconds ?? 0}
                   isPaused={Boolean(selectedRound.timer_paused_at)}
@@ -223,6 +241,17 @@ export default function RoundManager() {
                     {selectedRound.timer_paused_at ? <Play className="w-4 h-4 fill-current" /> : <Pause className="w-4 h-4" />}
                   </button>
                 )}
+
+                <button
+                  type="button"
+                  onClick={handleRestartRound}
+                  disabled={actionLoading}
+                  className="p-2 rounded-xl bg-[#18181c] hover:bg-[#facc15] hover:text-black disabled:opacity-50 text-[#facc15] border border-[#27272e] hover:border-[#facc15] transition-all flex items-center justify-center"
+                  title="Restart Round"
+                  aria-label="Restart Round"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </button>
               </div>
             </div>
 

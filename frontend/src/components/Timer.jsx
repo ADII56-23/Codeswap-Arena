@@ -4,12 +4,14 @@ import { Clock, AlertCircle, Pause } from 'lucide-react';
 export default function Timer({ initialSeconds = 0, isPaused = false, status = 'live', onExpire }) {
   const [secondsLeft, setSecondsLeft] = useState(initialSeconds);
 
+  const isCountdownActive = !isPaused && ['bug_introduction', 'debugging', 'live'].includes(status);
+
   useEffect(() => {
     setSecondsLeft(initialSeconds);
   }, [initialSeconds]);
 
   useEffect(() => {
-    if (isPaused || secondsLeft <= 0) return;
+    if (!isCountdownActive || secondsLeft <= 0) return;
 
     const interval = setInterval(() => {
       setSecondsLeft((prev) => {
@@ -23,7 +25,7 @@ export default function Timer({ initialSeconds = 0, isPaused = false, status = '
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [secondsLeft, isPaused, onExpire]);
+  }, [secondsLeft, isCountdownActive, onExpire]);
 
   const hours = Math.floor(secondsLeft / 3600);
   const minutes = Math.floor((secondsLeft % 3600) / 60);

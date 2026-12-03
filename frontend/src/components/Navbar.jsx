@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Code2, KeyRound, LogOut, User, Compass, Trophy, Shield, ChevronDown, Menu, X } from 'lucide-react';
+import { Code2, KeyRound, LogOut, User, Compass, Trophy, Shield, ChevronDown, Menu, X, History } from 'lucide-react';
 
 export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -108,6 +108,17 @@ export default function Navbar() {
                       <Trophy className="w-4 h-4 text-[#facc15]" />
                       Dashboard
                     </Link>
+
+                    {user?.role === 'participant' && (
+                      <Link
+                        to="/student/history"
+                        onClick={() => setDropdownOpen(false)}
+                        className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-[#18181c] transition-colors"
+                      >
+                        <History className="w-4 h-4 text-[#facc15]" />
+                        Played History
+                      </Link>
+                    )}
 
                     {user?.role === 'organizer' && (
                       <Link
