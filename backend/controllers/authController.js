@@ -5,7 +5,7 @@ const db = require('../database/db');
 const config = require('../config/config');
 const { success, error } = require('../utils/response');
 const { logAudit } = require('../utils/auditLogger');
-const { findEventByCode, autoAssignForDirectJoin, insertParticipantWithUniqueCode } = require('../utils/contestCode');
+const { findEventByCode, insertParticipantWithUniqueCode } = require('../utils/contestCode');
 
 function generateToken(payload) {
   return jwt.sign(payload, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
@@ -294,9 +294,6 @@ async function directEnterParticipant(req, res) {
       );
       participant = insertedRes.rows[0];
     }
-
-    // Auto-assign ready-made challenge matching preferred language if round is ready
-    await autoAssignForDirectJoin(event.id, participant.id, participant.preferred_language || chosenLang);
 
     const token = generateToken({
       id: participant.id,

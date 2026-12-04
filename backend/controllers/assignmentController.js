@@ -2,6 +2,7 @@ const { v4: uuidv4 } = require('uuid');
 const db = require('../database/db');
 const { success, error } = require('../utils/response');
 const { logAudit } = require('../utils/auditLogger');
+const { emitToContest } = require('../socket/socketManager');
 
 // GET /api/rounds/:id/assignments
 async function getAssignments(req, res) {
@@ -75,6 +76,9 @@ async function assignChallenge(req, res) {
       [assignId, id, participant_id, code_block_id]
     );
 
+    emitToContest(roundRes.rows[0].event_id, 'assignments_updated', { roundId: id, participantId: participant_id });
+    emitToContest(roundRes.rows[0].event_id, 'contest_updated', { roundId: id, source: 'assignment' });
+
     return success(res, { assignment_id: assignId }, 'Challenge assigned successfully.');
   } catch (err) {
     console.error('[Assign Challenge Error]:', err);
@@ -101,6 +105,12 @@ async function bulkAssign(req, res) {
          DO UPDATE SET code_block_id = EXCLUDED.code_block_id, assigned_at = CURRENT_TIMESTAMP`,
         [uuidv4(), id, a.participant_id, a.code_block_id]
       );
+    }
+
+    const roundRes = await db.query(`SELECT event_id FROM rounds WHERE id = $1`, [id]);
+    if (roundRes.rows.length > 0) {
+      emitToContest(roundRes.rows[0].event_id, 'assignments_updated', { roundId: id });
+      emitToContest(roundRes.rows[0].event_id, 'contest_updated', { roundId: id, source: 'bulk_assignment' });
     }
 
     return success(res, { count: assignments.length }, 'Assignments updated successfully.');
@@ -154,6 +164,9 @@ async function autoDistribute(req, res) {
       assignedCount++;
     }
 
+    emitToContest(eventId, 'assignments_updated', { roundId: id, assignedCount });
+    emitToContest(eventId, 'contest_updated', { roundId: id, source: 'auto_distribute' });
+
     return success(res, { assignedCount }, `Distributed language-matched challenges among ${participants.length} advancing teams.`);
   } catch (err) {
     console.error('[Auto Distribute Error]:', err);
@@ -165,7 +178,12 @@ async function autoDistribute(req, res) {
 async function lockAssignments(req, res) {
   try {
     const { id } = req.params;
+    const roundRes = await db.query(`SELECT event_id FROM rounds WHERE id = $1`, [id]);
     await db.query(`UPDATE code_assignments SET is_locked = TRUE WHERE round_id = $1`, [id]);
+    if (roundRes.rows.length > 0) {
+      emitToContest(roundRes.rows[0].event_id, 'assignments_updated', { roundId: id, locked: true });
+      emitToContest(roundRes.rows[0].event_id, 'contest_updated', { roundId: id, source: 'assignments_locked' });
+    }
     return success(res, null, 'Assignments locked for this round.');
   } catch (err) {
     console.error('[Lock Assignments Error]:', err);

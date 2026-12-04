@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import { studentApi, leaderboardApi } from '../../services/api';
 import Leaderboard from '../../components/Leaderboard';
 import Loading from '../../components/Loading';
+import { useContestTimerSync } from '../../hooks/useContestTimerSync';
 import { formatRoundTitle } from '../../utils/roundLabel';
 import { Trophy, Award, CheckCircle2, Star, MessageSquare } from 'lucide-react';
 
@@ -12,29 +13,33 @@ export default function StudentResults() {
   const [leaderboard, setLeaderboard] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    async function loadResults() {
-      const eventId = user?.eventId || user?.event_id;
-      try {
-        const [resResults, resLb] = await Promise.all([
-          studentApi.getMyResults(),
-          eventId ? leaderboardApi.getEventLeaderboard(eventId) : Promise.resolve({ success: false }),
-        ]);
+  const eventId = user?.eventId || user?.event_id;
 
-        if (resResults.success && resResults.data) {
-          setResults(resResults.data.results || []);
-        }
-        if (resLb.success && resLb.data) {
-          setLeaderboard(resLb.data.leaderboard || []);
-        }
-      } catch (err) {
-        console.error('Failed to load student results:', err);
-      } finally {
-        setLoading(false);
+  const loadResults = async () => {
+    try {
+      const [resResults, resLb] = await Promise.all([
+        studentApi.getMyResults(),
+        eventId ? leaderboardApi.getEventLeaderboard(eventId) : Promise.resolve({ success: false }),
+      ]);
+
+      if (resResults.success && resResults.data) {
+        setResults(resResults.data.results || []);
       }
+      if (resLb.success && resLb.data) {
+        setLeaderboard(resLb.data.leaderboard || []);
+      }
+    } catch (err) {
+      console.error('Failed to load student results:', err);
+    } finally {
+      setLoading(false);
     }
+  };
+
+  useEffect(() => {
     loadResults();
-  }, [user]);
+  }, [eventId]);
+
+  useContestTimerSync(eventId, loadResults, Boolean(eventId));
 
   if (loading) return <Loading message="Calculating competition results..." />;
 

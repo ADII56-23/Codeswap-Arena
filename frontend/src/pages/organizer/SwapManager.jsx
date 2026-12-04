@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { roundApi, swapApi } from '../../services/api';
+import { pickCurrentRound } from '../../utils/roundLabel';
+import { useContestTimerSync } from '../../hooks/useContestTimerSync';
 import Loading from '../../components/Loading';
 import {
   Repeat2,
@@ -28,30 +30,36 @@ export default function SwapManager() {
   const [publishing, setPublishing] = useState(false);
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const [publishSuccess, setPublishSuccess] = useState(false);
+  const manualRoundSelectRef = useRef(false);
 
   // Load rounds
-  useEffect(() => {
-    async function loadRounds() {
-      try {
-        const res = await roundApi.getRounds(eventId);
-        if (res.success && res.data?.rounds) {
-          const list = res.data.rounds;
-          setRounds(list);
-          if (list.length > 0) {
-            setSelectedRoundId(list[0].id);
+  const loadRounds = useCallback(async () => {
+    try {
+      const res = await roundApi.getRounds(eventId);
+      if (res.success && res.data?.rounds) {
+        const list = res.data.rounds;
+        setRounds(list);
+        setSelectedRoundId((prevId) => {
+          if (manualRoundSelectRef.current && prevId && list.some((r) => r.id === prevId)) {
+            return prevId;
           }
-        }
-      } catch (err) {
-        console.error('Failed to load rounds:', err);
-      } finally {
-        setLoading(false);
+          const defaultRound = pickCurrentRound(list);
+          return defaultRound ? defaultRound.id : prevId;
+        });
       }
+    } catch (err) {
+      console.error('Failed to load rounds:', err);
+    } finally {
+      setLoading(false);
     }
-    loadRounds();
   }, [eventId]);
 
+  useEffect(() => {
+    loadRounds();
+  }, [loadRounds]);
+
   // Load swaps data for selected round
-  const fetchSwapsData = async () => {
+  const fetchSwapsData = useCallback(async () => {
     if (!selectedRoundId) return;
     try {
       const res = await swapApi.getSwaps(selectedRoundId);
@@ -61,24 +69,38 @@ export default function SwapManager() {
         setEligibleRecipients(res.data.eligibleRecipients || []);
         setIsPublished(res.data.isPublished);
 
-        // Prepopulate mappings from existing swap assignments or blank
-        const initialMappings = subs.map((s) => ({
-          modification_submission_id: s.modification_submission_id,
-          sender_participant_id: s.sender_participant_id,
-          sender_display_name: s.sender_display_name,
-          sender_participant_code: s.sender_participant_code,
-          recipient_participant_id: s.recipient_participant_id || '',
-        }));
-        setMappings(initialMappings);
+        setMappings((prev) =>
+          subs.map((s) => {
+            const existingDraft = !res.data.isPublished
+              ? prev.find((m) => m.modification_submission_id === s.modification_submission_id)
+              : null;
+            return {
+              modification_submission_id: s.modification_submission_id,
+              sender_participant_id: s.sender_participant_id,
+              sender_display_name: s.sender_display_name,
+              sender_participant_code: s.sender_participant_code,
+              recipient_participant_id: s.recipient_participant_id || existingDraft?.recipient_participant_id || '',
+            };
+          })
+        );
       }
     } catch (err) {
       console.error('Failed to load swaps:', err);
     }
-  };
+  }, [selectedRoundId]);
 
   useEffect(() => {
     fetchSwapsData();
-  }, [selectedRoundId]);
+  }, [fetchSwapsData]);
+
+  useContestTimerSync(
+    eventId,
+    () => {
+      loadRounds();
+      fetchSwapsData();
+    },
+    Boolean(eventId)
+  );
 
   // Auto-derangement draft generator
   const handleGenerateDraft = async () => {
@@ -179,6 +201,29 @@ export default function SwapManager() {
 
         {/* Action Controls */}
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {rounds.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1 bg-[#18181c] p-1 rounded-xl border border-[#27272e]">
+              {rounds.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => {
+                    manualRoundSelectRef.current = true;
+                    setPublishSuccess(false);
+                    setSelectedRoundId(r.id);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                    selectedRoundId === r.id
+                      ? 'bg-[#121215] text-[#facc15] shadow-sm'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  Round {r.round_number}
+                </button>
+              ))}
+            </div>
+          )}
+
           {!isPublished && (
             <>
               <button

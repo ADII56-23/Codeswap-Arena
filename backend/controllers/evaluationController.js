@@ -179,6 +179,9 @@ async function reviewEvaluation(req, res) {
       );
     } catch (_) {}
 
+    emitToContest(current.event_id, 'evaluations_updated', { roundId: current.round_id, participantId: current.participant_id });
+    emitToContest(current.event_id, 'contest_updated', { eventId: current.event_id, source: 'evaluation_reviewed' });
+
     await logAudit({
       eventId: current.event_id,
       actorId: req.user.id,

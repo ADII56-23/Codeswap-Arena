@@ -5,6 +5,7 @@ import { studentApi } from '../../services/api';
 import Timer from '../../components/Timer';
 import Loading from '../../components/Loading';
 import ParticipantHistoryPanel from '../../components/ParticipantHistoryPanel';
+import { useContestTimerSync } from '../../hooks/useContestTimerSync';
 import { formatRoundTitle } from '../../utils/roundLabel';
 import {
   Code2,
@@ -28,21 +29,41 @@ export default function StudentDashboard() {
   const [langError, setLangError] = useState('');
   const [activeTab, setActiveTab] = useState('arena'); // 'arena' | 'history'
 
-  useEffect(() => {
-    async function loadTask() {
-      try {
-        const res = await studentApi.getMyTask();
-        if (res.success && res.data) {
-          setTaskData(res.data);
-        }
-      } catch (err) {
-        console.error('Failed to load student task:', err);
-      } finally {
-        setLoading(false);
+  const loadTask = async () => {
+    try {
+      const res = await studentApi.getMyTask();
+      if (res.success && res.data) {
+        setTaskData(res.data);
       }
+    } catch (err) {
+      console.error('Failed to load student task:', err);
+    } finally {
+      setLoading(false);
     }
+  };
+
+  useEffect(() => {
     loadTask();
   }, []);
+
+  const contestEventId = user?.eventId || user?.event_id || taskData?.round?.event_id;
+  useContestTimerSync(contestEventId, (evName, payload) => {
+    if ((evName === 'timer_paused' || evName === 'timer_resumed') && payload) {
+      setTaskData((prev) =>
+        prev?.round && prev.round.id === payload.roundId
+          ? {
+              ...prev,
+              round: {
+                ...prev.round,
+                server_remaining_seconds: payload.remainingSeconds ?? prev.round.server_remaining_seconds,
+                timer_paused_at: evName === 'timer_paused' ? (payload.pausedAt || new Date().toISOString()) : null,
+              },
+            }
+          : prev
+      );
+    }
+    loadTask();
+  }, Boolean(contestEventId));
 
   const handleLanguageChange = async (newLang) => {
     const target = String(newLang || '').toLowerCase();
@@ -163,6 +184,63 @@ export default function StudentDashboard() {
         </div>
 
         {/* Phase Conditions */}
+        {(phase === 'preparation' || phase === 'unassigned') && (
+          <div className="p-6 rounded-2xl bg-[#141418] border border-[#27272e] flex flex-col gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-[#facc15] font-bold text-base">
+                <Clock className="w-5 h-5 text-[#facc15]" />{' '}
+                {phase === 'preparation'
+                  ? 'Stage 0: Contest Preparation'
+                  : 'Awaiting Organizer Challenge Assignment'}
+              </div>
+              <p className="text-xs text-zinc-400 max-w-xl leading-relaxed">
+                {taskData?.message ||
+                  'Your organizer is preparing the round. This dashboard updates automatically as soon as your challenge is assigned and the stage begins.'}
+              </p>
+              {phase === 'preparation' && (
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold mt-2 px-2.5 py-1 rounded-lg border bg-[#121215] border-[#27272e] text-zinc-300">
+                  {taskData?.hasAssignment ? (
+                    <>
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Challenge Assigned (will unlock when round starts)
+                    </>
+                  ) : (
+                    <span>No challenge assigned to your team yet</span>
+                  )}
+                </div>
+              )}
+              {phase === 'preparation' && !taskData?.isLocked && (taskData?.allowed_languages?.length > 0 || taskData?.available_languages?.length > 0) && (
+                <div className="pt-2 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider mr-1">
+                      Preferred Language:
+                    </span>
+                    {(taskData.allowed_languages || taskData.available_languages).map((lang) => {
+                      const norm = String(lang).toLowerCase();
+                      const isSelected = String(user?.preferred_language || taskData?.participantMeta?.preferred_language || '').toLowerCase() === norm;
+                      return (
+                        <button
+                          key={norm}
+                          type="button"
+                          disabled={switchingLang}
+                          onClick={() => handleLanguageChange(norm)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-mono uppercase font-bold border transition-all ${
+                            isSelected
+                              ? 'bg-[#facc15] border-[#facc15] text-black font-bold shadow-sm'
+                              : 'bg-[#121215] border-[#27272e] text-zinc-300 hover:border-[#facc15]/50'
+                          }`}
+                        >
+                          {norm}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {langError && <p className="text-[11px] text-rose-400 font-semibold">{langError}</p>}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {phase === 'bug_introduction' && (
           <div className="p-6 rounded-2xl bg-[#1c1a0e]/80 border border-[#facc15]/25 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-1">
@@ -239,17 +317,41 @@ export default function StudentDashboard() {
           </div>
         )}
 
+        {phase === 'unassigned_swap' && (
+          <div className="p-6 rounded-2xl bg-[#141418] border border-[#27272e] flex flex-col gap-2">
+            <div className="flex items-center gap-2 text-[#facc15] font-bold text-base">
+              <Repeat2 className="w-5 h-5 text-[#facc15]" /> Stage 3: Awaiting Swap Assignment
+            </div>
+            <p className="text-xs text-zinc-400 max-w-xl leading-relaxed">
+              {taskData?.message || 'No code swap has been assigned to your team yet for this round. Please wait for the organizer or check back shortly.'}
+            </p>
+          </div>
+        )}
+
         {phase === 'debugging' && (
           <div className="p-6 rounded-2xl bg-emerald-950/30 border border-emerald-500/25 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-1">
+            <div className="space-y-2">
               <div className="flex items-center gap-2 text-emerald-200 font-bold text-base">
                 <ShieldCheck className="w-5 h-5 text-emerald-400" /> Stage 3: Peer Code Debugging
               </div>
               <p className="text-xs text-emerald-300 max-w-xl leading-relaxed">
-                You have received an anonymous buggy code submission from a fellow competitor. Read the problem requirements, identify the introduced bugs, fix the implementation, and submit your solution!
+                You have received an anonymous buggy code submission from a fellow competitor. Open the Debugging IDE to inspect, fix, and submit your solution!
               </p>
+              {taskData?.task && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200 font-mono text-[11px] font-bold uppercase">
+                    {taskData.task.language}
+                  </span>
+                  <span className="text-xs font-bold text-white">{taskData.task.title}</span>
+                  {taskData.task.inserted_errors_count > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#facc15]/15 text-[#facc15] border border-[#facc15]/30 text-[11px] font-bold">
+                      {taskData.task.inserted_errors_count} Inserted Change(s)
+                    </span>
+                  )}
+                </div>
+              )}
               {existingSubmission && (
-                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 mt-2 bg-[#121215] px-2.5 py-1 rounded-lg border border-emerald-200">
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 mt-1 bg-[#121215] px-2.5 py-1 rounded-lg border border-emerald-500/30">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Debugging solution submitted!
                 </div>
               )}
@@ -259,7 +361,7 @@ export default function StudentDashboard() {
               to="/student/debug"
               className="px-6 py-3 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold font-semibold text-xs shadow-md shadow-[#facc15]/15 flex items-center justify-center gap-2 shrink-0 transition-all"
             >
-              {existingSubmission ? 'Inspect Debug Solution' : 'Enter Debugging Workspace'} <ArrowRight className="w-4 h-4" />
+              {existingSubmission ? 'Inspect Debug Solution' : 'Open Swapped Code in Debugging IDE'} <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
         )}

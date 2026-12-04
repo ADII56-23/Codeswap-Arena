@@ -4,6 +4,7 @@ const db = require('../database/db');
 const { success, error } = require('../utils/response');
 const { logAudit } = require('../utils/auditLogger');
 const { insertParticipantWithUniqueCode } = require('../utils/contestCode');
+const { emitToContest } = require('../socket/socketManager');
 
 // Generate access code
 function generateAccessCode() {
@@ -87,6 +88,8 @@ async function addParticipant(req, res) {
       details: { participant_code: pCode, display_name }
     });
 
+    emitToContest(id, 'contest_updated', { eventId: id, source: 'participant_added' });
+
     return success(res, {
       id: pId,
       participant_code: pCode,
@@ -155,6 +158,8 @@ async function importParticipants(req, res) {
       details: { count: createdList.length }
     });
 
+    emitToContest(id, 'contest_updated', { eventId: id, source: 'participants_imported' });
+
     return success(res, {
       imported_count: createdList.length,
       credentials: createdList // One-time credential export array
@@ -171,14 +176,18 @@ async function updateParticipant(req, res) {
     const { id } = req.params;
     const { status, display_name, email } = req.body;
 
-    await db.query(
+    const updatedRes = await db.query(
       `UPDATE participants SET
         status = COALESCE($1, status),
         display_name = COALESCE($2, display_name),
         email = COALESCE($3, email)
-       WHERE id = $4`,
+       WHERE id = $4
+       RETURNING event_id`,
       [status, display_name, email, id]
     );
+    if (updatedRes.rows[0]?.event_id) {
+      emitToContest(updatedRes.rows[0].event_id, 'contest_updated', { eventId: updatedRes.rows[0].event_id, participantId: id, source: 'participant_updated' });
+    }
 
     return success(res, null, 'Participant updated successfully.');
   } catch (err) {
@@ -201,7 +210,10 @@ async function deleteParticipant(req, res) {
       return error(res, 'Cannot delete participant who has already made submissions in a round. Set status to inactive or disqualified instead.', 400);
     }
 
-    await db.query(`DELETE FROM participants WHERE id = $1`, [id]);
+    const delRes = await db.query(`DELETE FROM participants WHERE id = $1 RETURNING event_id`, [id]);
+    if (delRes.rows[0]?.event_id) {
+      emitToContest(delRes.rows[0].event_id, 'contest_updated', { eventId: delRes.rows[0].event_id, participantId: id, source: 'participant_deleted' });
+    }
     return success(res, null, 'Participant removed successfully.');
   } catch (err) {
     console.error('[Delete Participant Error]:', err);

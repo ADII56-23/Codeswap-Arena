@@ -5,6 +5,7 @@ const { runAutomatedEvaluation } = require('../services/evaluationService');
 const { emitToContest, emitToUser } = require('../socket/socketManager');
 const { logAudit } = require('../utils/auditLogger');
 const { analyzeModifications } = require('../utils/codeDiff');
+const { computeServerRemainingSeconds } = require('../utils/roundTimer');
 
 // GET /api/student/my-task (Fetches active assignment or anonymous swapped code)
 async function getMyTask(req, res) {
@@ -58,31 +59,87 @@ async function getMyTask(req, res) {
       });
     }
 
-    // Compute server remaining seconds
-    let serverRemainingSeconds = round.time_remaining_seconds || 0;
+    // Compute authoritative server remaining seconds (shared formula with organizer view)
     const now = new Date();
-    if (round.status === 'bug_introduction' && round.bug_intro_start_time && !round.timer_paused_at) {
-      const elapsed = Math.floor((now - new Date(round.bug_intro_start_time)) / 1000);
-      serverRemainingSeconds = Math.max(0, (round.bug_intro_duration_minutes || 20) * 60 - elapsed);
-    } else if (round.status === 'debugging' && round.debug_start_time && !round.timer_paused_at) {
-      const elapsed = Math.floor((now - new Date(round.debug_start_time)) / 1000);
-      serverRemainingSeconds = Math.max(0, (round.debug_duration_minutes || 30) * 60 - elapsed);
-    }
+    const serverRemainingSeconds = computeServerRemainingSeconds(round, now);
+    const roundWithTimer = {
+      ...round,
+      max_errors: round.max_errors || participantMeta.max_errors_per_submission || 6,
+      server_remaining_seconds: serverRemainingSeconds,
+      server_time: now.toISOString()
+    };
 
-    // Phase A: Preparation or Bug Introduction
-    if (round.status === 'preparation' || round.status === 'bug_introduction') {
-      const assignRes = await db.query(
-        `SELECT ca.*, cb.title, cb.description, cb.language, cb.difficulty, cb.original_code, cb.input_format, cb.expected_output, cb.time_limit_ms, cb.problem_group_id
-         FROM code_assignments ca
-         JOIN code_blocks cb ON ca.code_block_id = cb.id
-         WHERE ca.round_id = $1 AND ca.participant_id = $2`,
+    // Phase A1: Round is still in Preparation (organizer has not started Bug Introduction yet)
+    if (round.status === 'preparation') {
+      const assignCheckRes = await db.query(
+        `SELECT ca.id, ca.is_locked FROM code_assignments ca WHERE ca.round_id = $1 AND ca.participant_id = $2`,
         [round.id, participantId]
       );
+      const hasAssignment = assignCheckRes.rows.length > 0;
+      return success(res, {
+        phase: 'preparation',
+        round: roundWithTimer,
+        participantMeta,
+        allowed_languages: allowedLanguages,
+        available_languages: availableLanguages,
+        hasAssignment,
+        isLocked: Boolean(assignCheckRes.rows[0]?.is_locked),
+        message: hasAssignment
+          ? 'Your challenge is ready. Waiting for the organizer to start Bug Introduction.'
+          : 'Waiting for the organizer to assign a challenge and start the round.'
+      });
+    }
 
-      if (assignRes.rows.length === 0) {
+const fetchAssignedBugIntroTask = async (roundId, participantId) => {
+  const assignRes = await db.query(
+    `SELECT ca.*, cb.title, cb.description, cb.language, cb.difficulty, cb.original_code, cb.input_format, cb.expected_output, cb.time_limit_ms, cb.problem_group_id
+     FROM code_assignments ca
+     JOIN code_blocks cb ON ca.code_block_id = cb.id
+     WHERE ca.round_id = $1 AND ca.participant_id = $2`,
+    [roundId, participantId]
+  );
+
+  if (assignRes.rows.length === 0) {
+    return { task: null, existingSubmission: null };
+  }
+
+  const assignment = assignRes.rows[0];
+  const testRes = await db.query(
+    `SELECT id, input_data, expected_output, marks FROM test_cases WHERE code_block_id = $1 AND is_hidden = FALSE`,
+    [assignment.code_block_id]
+  );
+  const subRes = await db.query(
+    `SELECT * FROM modification_submissions WHERE round_id = $1 AND participant_id = $2`,
+    [roundId, participantId]
+  );
+
+  return {
+    task: {
+      assignment_id: assignment.id,
+      code_block_id: assignment.code_block_id,
+      problem_group_id: assignment.problem_group_id || null,
+      is_locked: Boolean(assignment.is_locked),
+      title: assignment.title,
+      description: assignment.description,
+      language: assignment.language,
+      difficulty: assignment.difficulty,
+      original_code: assignment.original_code,
+      input_format: assignment.input_format,
+      expected_output: assignment.expected_output,
+      public_test_cases: testRes.rows
+    },
+    existingSubmission: subRes.rows[0] || null
+  };
+};
+
+// Phase A2: Bug Introduction (only show question if organizer explicitly assigned it)
+    if (round.status === 'bug_introduction') {
+      const { task, existingSubmission } = await fetchAssignedBugIntroTask(round.id, participantId);
+
+      if (!task) {
         return success(res, {
           phase: 'unassigned',
-          round,
+          round: roundWithTimer,
           participantMeta,
           allowed_languages: allowedLanguages,
           available_languages: availableLanguages,
@@ -90,54 +147,29 @@ async function getMyTask(req, res) {
         });
       }
 
-      const assignment = assignRes.rows[0];
-
-      // Fetch public test cases ONLY
-      const testRes = await db.query(
-        `SELECT id, input_data, expected_output, marks FROM test_cases WHERE code_block_id = $1 AND is_hidden = FALSE`,
-        [assignment.code_block_id]
-      );
-
-      // Check if participant already submitted modified code
-      const subRes = await db.query(
-        `SELECT * FROM modification_submissions WHERE round_id = $1 AND participant_id = $2`,
-        [round.id, participantId]
-      );
-
       return success(res, {
         phase: 'bug_introduction',
-        round: {
-          ...round,
-          max_errors: round.max_errors || participantMeta.max_errors_per_submission || 6,
-          server_remaining_seconds: serverRemainingSeconds
-        },
+        round: roundWithTimer,
         participantMeta,
         allowed_languages: allowedLanguages,
         available_languages: availableLanguages,
-        task: {
-          assignment_id: assignment.id,
-          code_block_id: assignment.code_block_id,
-          problem_group_id: assignment.problem_group_id || null,
-          is_locked: Boolean(assignment.is_locked),
-          title: assignment.title,
-          description: assignment.description,
-          language: assignment.language,
-          difficulty: assignment.difficulty,
-          original_code: assignment.original_code,
-          input_format: assignment.input_format,
-          expected_output: assignment.expected_output,
-          public_test_cases: testRes.rows
-        },
-        existingSubmission: subRes.rows[0] || null
+        task,
+        existingSubmission
       });
     }
 
     // Phase B: Submission Locked or Swap Configuration
     if (round.status === 'submission_locked' || round.status === 'swap_configuration') {
+      const { task, existingSubmission } = await fetchAssignedBugIntroTask(round.id, participantId);
       return success(res, {
         phase: 'waiting_for_swaps',
-        round,
-        message: 'Bug introduction closed. Organizer is currently preparing and publishing anonymous code swaps.'
+        round: roundWithTimer,
+        participantMeta,
+        allowed_languages: allowedLanguages,
+        available_languages: availableLanguages,
+        task,
+        existingSubmission,
+        message: 'Swapping in progress. Organizer is currently preparing and publishing anonymous code swaps.'
       });
     }
 
@@ -167,7 +199,7 @@ async function getMyTask(req, res) {
       if (swapRes.rows.length === 0) {
         return success(res, {
           phase: 'unassigned_swap',
-          round,
+          round: roundWithTimer,
           participantMeta,
           message: 'No code swap assigned to you in this round.'
         });
@@ -192,11 +224,7 @@ async function getMyTask(req, res) {
 
       return success(res, {
         phase: 'debugging',
-        round: {
-          ...round,
-          max_errors: round.max_errors || participantMeta.max_errors_per_submission || 6,
-          server_remaining_seconds: serverRemainingSeconds
-        },
+        round: roundWithTimer,
         participantMeta,
         task: {
           swap_assignment_id: swapData.swap_assignment_id,
@@ -218,7 +246,7 @@ async function getMyTask(req, res) {
     // Phase D: Evaluation, Results, Completed
     return success(res, {
       phase: round.status,
-      round,
+      round: roundWithTimer,
       participantMeta,
       message: `Round is currently in ${round.status} phase.`
     });
@@ -233,9 +261,9 @@ async function submitModifiedCode(req, res) {
   try {
     const participantId = req.user.id;
     const eventId = req.user.eventId;
-    const { round_id, code_block_id, modified_code } = req.body;
+    const { round_id, code_block_id, modified_code, auto_submitted = false } = req.body;
 
-    if (!round_id || !code_block_id || !modified_code) {
+    if (!round_id || !code_block_id || (!auto_submitted && !modified_code)) {
       return error(res, 'Round ID, Code Block ID, and Modified Code are required.', 400);
     }
 
@@ -248,13 +276,16 @@ async function submitModifiedCode(req, res) {
       return error(res, `Bug submissions are not accepted. Round status is '${round.status}'.`, 400);
     }
 
-    // Check timer deadline
+    // Check timer deadline (paused rounds use frozen remaining time; auto-submit gets 120s network grace window)
     if (round.bug_intro_start_time) {
-      const now = new Date();
-      const elapsed = Math.floor((now - new Date(round.bug_intro_start_time)) / 1000);
-      const totalSeconds = (round.bug_intro_duration_minutes || 20) * 60;
-      if (elapsed > totalSeconds + 10) { // 10s grace period for latency
-        return error(res, 'Submission deadline has passed for the Bug Introduction stage.', 403);
+      const remaining = computeServerRemainingSeconds(round, new Date());
+      if (remaining <= 0 && !round.timer_paused_at) {
+        const elapsed = Math.floor((new Date() - new Date(round.bug_intro_start_time)) / 1000);
+        const totalSeconds = (round.bug_intro_duration_minutes || 20) * 60;
+        const graceSeconds = auto_submitted ? 120 : 10;
+        if (elapsed > totalSeconds + graceSeconds) {
+          return error(res, 'Submission deadline has passed for the Bug Introduction stage.', 403);
+        }
       }
     }
 
@@ -262,16 +293,17 @@ async function submitModifiedCode(req, res) {
     const blockRes = await db.query(`SELECT original_code FROM code_blocks WHERE id = $1`, [code_block_id]);
     if (blockRes.rows.length === 0) return error(res, 'Code challenge not found.', 404);
     const originalCode = blockRes.rows[0].original_code;
+    const finalModifiedCode = modified_code && String(modified_code).length > 0 ? modified_code : originalCode;
 
     const eventRes = await db.query(`SELECT max_errors_per_submission FROM events WHERE id = $1`, [eventId]);
     const maxErrors = round.max_errors || eventRes.rows[0]?.max_errors_per_submission || 6;
 
     // Analyze diff between original code and modified code
-    const diffAnalysis = analyzeModifications(originalCode, modified_code);
-    if (diffAnalysis.errorCount < 1) {
+    const diffAnalysis = analyzeModifications(originalCode, finalModifiedCode);
+    if (!auto_submitted && diffAnalysis.errorCount < 1) {
       return error(res, 'You must introduce at least 1 intentional error/change before submitting.', 400);
     }
-    if (diffAnalysis.errorCount > maxErrors) {
+    if (!auto_submitted && diffAnalysis.errorCount > maxErrors) {
       return error(
         res,
         `Too many modifications detected (${diffAnalysis.errorCount} changes). Maximum ${maxErrors} intentional errors/changes are allowed.`,
@@ -289,7 +321,7 @@ async function submitModifiedCode(req, res) {
          error_count = EXCLUDED.error_count,
          changed_lines = EXCLUDED.changed_lines,
          submission_time = CURRENT_TIMESTAMP`,
-      [subId, round_id, eventId, participantId, code_block_id, modified_code, diffAnalysis.errorCount, JSON.stringify(diffAnalysis.changedLines)]
+      [subId, round_id, eventId, participantId, code_block_id, finalModifiedCode, diffAnalysis.errorCount, JSON.stringify(diffAnalysis.changedLines)]
     );
 
     await saveGameHistorySnapshot({
@@ -311,8 +343,11 @@ async function submitModifiedCode(req, res) {
       submission_id: subId,
       error_count: diffAnalysis.errorCount,
       max_errors: maxErrors,
-      changed_lines: diffAnalysis.changedLines
-    }, `Buggy code submitted (${diffAnalysis.errorCount}/${maxErrors} changes recorded)!`);
+      changed_lines: diffAnalysis.changedLines,
+      auto_submitted: Boolean(auto_submitted)
+    }, auto_submitted
+      ? 'Time out!! Submitted automatically.'
+      : `Buggy code submitted (${diffAnalysis.errorCount}/${maxErrors} changes recorded)!`);
   } catch (err) {
     console.error('[Submit Modified Code Error]:', err);
     return error(res, 'Failed to submit modified code.', 500, err.message);
@@ -324,9 +359,9 @@ async function submitDebuggingSolution(req, res) {
   try {
     const participantId = req.user.id;
     const eventId = req.user.eventId;
-    const { swap_assignment_id, round_id, code_block_id, corrected_code, bug_explanation, language } = req.body;
+    const { swap_assignment_id, round_id, code_block_id, corrected_code, bug_explanation, language, auto_submitted = false } = req.body;
 
-    if (!swap_assignment_id || !round_id || !corrected_code) {
+    if (!swap_assignment_id || !round_id || (!auto_submitted && !corrected_code)) {
       return error(res, 'Swap Assignment ID, Round ID, and Corrected Code are required.', 400);
     }
 
@@ -339,16 +374,20 @@ async function submitDebuggingSolution(req, res) {
       return error(res, `Debugging submissions are closed. Round status is '${round.status}'.`, 400);
     }
 
-    // Calculate elapsed repair time in seconds
+    // Calculate elapsed repair time in seconds (respecting paused intervals)
     let timeTakenSeconds = 1;
     if (round.debug_start_time) {
       const now = new Date();
-      const elapsed = Math.floor((now - new Date(round.debug_start_time)) / 1000);
       const totalSeconds = (round.debug_duration_minutes || 25) * 60;
-      if (elapsed > totalSeconds + 15) { // 15s grace period
-        return error(res, 'Submission deadline has passed for the Debugging stage.', 403);
+      const remaining = computeServerRemainingSeconds(round, now);
+      if (remaining <= 0 && !round.timer_paused_at) {
+        const elapsed = Math.floor((now - new Date(round.debug_start_time)) / 1000);
+        const graceSeconds = auto_submitted ? 120 : 15;
+        if (elapsed > totalSeconds + graceSeconds) {
+          return error(res, 'Submission deadline has passed for the Debugging stage.', 403);
+        }
       }
-      timeTakenSeconds = Math.max(1, Math.min(elapsed, totalSeconds));
+      timeTakenSeconds = Math.max(1, Math.min(totalSeconds - remaining, totalSeconds));
     }
 
     // Fetch swap & original code info to measure correct fixes vs unresolved errors
@@ -361,6 +400,10 @@ async function submitDebuggingSolution(req, res) {
       [swap_assignment_id]
     );
     const swapContext = swapContextRes.rows[0] || {};
+    const finalCorrectedCode =
+      corrected_code && String(corrected_code).length > 0
+        ? corrected_code
+        : swapContext.modified_code || '';
 
     const debugSubId = uuidv4();
     const upsertDebugRes = await db.query(
@@ -373,7 +416,7 @@ async function submitDebuggingSolution(req, res) {
          time_taken_seconds = EXCLUDED.time_taken_seconds,
          submission_time = CURRENT_TIMESTAMP
        RETURNING id`,
-      [debugSubId, swap_assignment_id, round_id, eventId, participantId, corrected_code, bug_explanation || null, timeTakenSeconds]
+      [debugSubId, swap_assignment_id, round_id, eventId, participantId, finalCorrectedCode, bug_explanation || null, timeTakenSeconds]
     );
     const actualDebugSubId = upsertDebugRes.rows[0]?.id || debugSubId;
 
@@ -385,7 +428,7 @@ async function submitDebuggingSolution(req, res) {
         roundId: round_id,
         eventId,
         recipientParticipantId: participantId,
-        correctedCode: corrected_code,
+        correctedCode: finalCorrectedCode,
         originalCode: swapContext.original_code,
         modifiedCode: swapContext.modified_code,
         totalInsertedErrors: swapContext.error_count || 1,
@@ -521,6 +564,15 @@ async function changeParticipantLanguage(req, res) {
     const curAssign = curAssignRes.rows[0] || null;
     if (curAssign?.is_locked) {
       return error(res, 'Your challenge assignment has been locked by the organizer.', 403);
+    }
+
+    // If organizer has not assigned a challenge yet, save preferred_language only without auto-assigning a block
+    if (!curAssign) {
+      await db.query(
+        `UPDATE participants SET preferred_language = $1 WHERE id = $2`,
+        [targetLang, participantId]
+      );
+      return getMyTask(req, res);
     }
 
     // Find matching organizer code_block for targetLang:

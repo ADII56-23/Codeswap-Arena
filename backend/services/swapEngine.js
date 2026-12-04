@@ -140,6 +140,7 @@ async function publishSwaps({ roundId, eventId, mappings, organizerId }) {
       `UPDATE rounds 
        SET status = 'debugging', 
            debug_start_time = $1, 
+           timer_paused_at = NULL,
            time_remaining_seconds = $2,
            updated_at = $3
        WHERE id = $4`,

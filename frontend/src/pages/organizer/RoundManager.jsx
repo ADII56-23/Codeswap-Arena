@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { roundApi } from '../../services/api';
 import Timer from '../../components/Timer';
 import Loading from '../../components/Loading';
-import { formatRoundTitle } from '../../utils/roundLabel';
+import { useContestTimerSync } from '../../hooks/useContestTimerSync';
+import { formatRoundTitle, pickCurrentRound } from '../../utils/roundLabel';
 import {
   Layers,
   Play,
@@ -39,6 +40,7 @@ export default function RoundManager() {
   const [editBugMins, setEditBugMins] = useState(15);
   const [editDebugMins, setEditDebugMins] = useState(25);
   const [editMaxErrors, setEditMaxErrors] = useState(6);
+  const manualSelectionRef = useRef(false);
 
   const fetchRounds = async () => {
     try {
@@ -47,10 +49,22 @@ export default function RoundManager() {
         const fetched = res.data.rounds || [];
         setRounds(fetched);
         if (fetched.length > 0 && !selectedRound) {
-          setSelectedRound(fetched[0]);
+          setSelectedRound(pickCurrentRound(fetched));
         } else if (selectedRound) {
           const updated = fetched.find((r) => r.id === selectedRound.id);
-          if (updated) setSelectedRound(updated);
+          if (updated) {
+            const nextActive = pickCurrentRound(fetched);
+            if (
+              updated.status === 'completed' &&
+              !manualSelectionRef.current &&
+              nextActive &&
+              nextActive.id !== updated.id
+            ) {
+              setSelectedRound(nextActive);
+            } else {
+              setSelectedRound(updated);
+            }
+          }
         }
       }
     } catch (err) {
@@ -63,6 +77,21 @@ export default function RoundManager() {
   useEffect(() => {
     fetchRounds();
   }, [eventId]);
+
+  useContestTimerSync(eventId, (_evName, payload) => {
+    if (payload && selectedRound && payload.roundId === selectedRound.id && payload.remainingSeconds !== undefined) {
+      setSelectedRound((prev) =>
+        prev
+          ? {
+              ...prev,
+              server_remaining_seconds: payload.remainingSeconds,
+              timer_paused_at: payload.pausedAt !== undefined ? payload.pausedAt : prev.timer_paused_at,
+            }
+          : prev
+      );
+    }
+    fetchRounds();
+  }, Boolean(eventId));
 
   useEffect(() => {
     if (selectedRound) {
@@ -107,12 +136,21 @@ export default function RoundManager() {
     if (!selectedRound) return;
     setActionLoading(true);
     try {
-      if (selectedRound.timer_paused_at) {
-        await roundApi.resumeRound(selectedRound.id);
-      } else {
-        await roundApi.pauseRound(selectedRound.id);
+      const res = selectedRound.timer_paused_at
+        ? await roundApi.resumeRound(selectedRound.id)
+        : await roundApi.pauseRound(selectedRound.id);
+      if (res?.success && res.data) {
+        setSelectedRound((prev) =>
+          prev
+            ? {
+                ...prev,
+                timer_paused_at: res.data.timer_paused_at,
+                server_remaining_seconds: res.data.server_remaining_seconds ?? prev.server_remaining_seconds,
+              }
+            : prev
+        );
       }
-      fetchRounds();
+      await fetchRounds();
     } catch (err) {
       alert(err.message || 'Failed to toggle timer.');
     } finally {
@@ -138,6 +176,9 @@ export default function RoundManager() {
     if (!selectedRound) return;
     setActionLoading(true);
     try {
+      if (nextStatus === 'completed') {
+        manualSelectionRef.current = false;
+      }
       await roundApi.endRound(selectedRound.id, { next_status: nextStatus });
       fetchRounds();
     } catch (err) {
@@ -155,6 +196,7 @@ export default function RoundManager() {
     if (!confirmed) return;
     setActionLoading(true);
     try {
+      manualSelectionRef.current = true;
       await roundApi.restartRound(selectedRound.id);
       await fetchRounds();
     } catch (err) {
@@ -167,6 +209,7 @@ export default function RoundManager() {
   if (loading) return <Loading message="Loading competition rounds..." />;
 
   const currentStepIndex = selectedRound ? ROUND_STEPS.indexOf(selectedRound.status) : 0;
+  const nextActiveRound = pickCurrentRound(rounds);
 
   return (
     <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6 sm:space-y-8">
@@ -184,14 +227,20 @@ export default function RoundManager() {
           {rounds.map((r) => (
             <button
               key={r.id}
-              onClick={() => setSelectedRound(r)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+              onClick={() => {
+                manualSelectionRef.current = true;
+                setSelectedRound(r);
+              }}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1.5 ${
                 selectedRound?.id === r.id
                   ? 'bg-[#121215] text-[#facc15] shadow-sm'
+                  : r.status === 'completed'
+                  ? 'text-emerald-400/80 hover:text-emerald-300'
                   : 'text-zinc-400 hover:text-white'
               }`}
             >
-              Round {r.round_number}
+              <span>Round {r.round_number}</span>
+              {r.status === 'completed' && <CheckCircle2 className="w-3 h-3" />}
             </button>
           ))}
         </div>
@@ -297,6 +346,12 @@ export default function RoundManager() {
                   {selectedRound.status === 'debugging' && 'Participants are debugging their anonymously received code.'}
                   {selectedRound.status === 'evaluation' && 'Automated tests complete. Review submissions and manual marks.'}
                   {selectedRound.status === 'results' && 'All evaluations ready. Publish results to the public leaderboard.'}
+                  {selectedRound.status === 'completed' &&
+                    `Round ${selectedRound.round_number} is completed.${
+                      nextActiveRound && nextActiveRound.id !== selectedRound.id
+                        ? ` Proceed to Round ${nextActiveRound.round_number} to continue the tournament.`
+                        : ' All scheduled rounds are complete.'
+                    }`}
                 </p>
               </div>
 
@@ -395,6 +450,19 @@ export default function RoundManager() {
                       Decide Advancement <ArrowRight className="w-3.5 h-3.5" />
                     </Link>
                   </div>
+                )}
+
+                {selectedRound.status === 'completed' && nextActiveRound && nextActiveRound.id !== selectedRound.id && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      manualSelectionRef.current = false;
+                      setSelectedRound(nextActiveRound);
+                    }}
+                    className="px-5 py-2.5 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold text-xs shadow-md shadow-[#facc15]/15 flex items-center gap-1.5"
+                  >
+                    Proceed to Round {nextActiveRound.round_number} <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
                 )}
               </div>
             </div>

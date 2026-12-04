@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import { roundApi, leaderboardApi } from '../../services/api';
 import Leaderboard from '../../components/Leaderboard';
 import Loading from '../../components/Loading';
-import { formatRoundTitle } from '../../utils/roundLabel';
+import { formatRoundTitle, pickCurrentRound } from '../../utils/roundLabel';
 import { Trophy, Layers, Sparkles } from 'lucide-react';
 
 export default function ContestLeaderboard() {
@@ -25,7 +25,8 @@ export default function ContestLeaderboard() {
         if (res.success && res.data?.rounds) {
           const list = res.data.rounds;
           setRounds(list);
-          if (list.length > 0) setSelectedRoundId(list[0].id);
+          const defaultRound = pickCurrentRound(list);
+          if (defaultRound) setSelectedRoundId(defaultRound.id);
         }
       } catch (err) {
         console.error('Failed to load rounds:', err);

@@ -1,6 +1,7 @@
 const { v4: uuidv4 } = require('uuid');
 const db = require('../database/db');
 const { success, error } = require('../utils/response');
+const { emitToContest } = require('../socket/socketManager');
 
 // GET /api/code-blocks (List challenges for contest or organizer library)
 async function getCodeBlocks(req, res) {
@@ -153,6 +154,11 @@ async function createCodeBlock(req, res) {
       }
     }
 
+    if (event_id) {
+      emitToContest(event_id, 'assignments_updated', { source: 'code_block_created' });
+      emitToContest(event_id, 'contest_updated', { eventId: event_id, source: 'code_block_created' });
+    }
+
     return success(
       res,
       {
@@ -233,6 +239,13 @@ async function updateCodeBlock(req, res) {
       }
     }
 
+    const blockEventRes = await db.query(`SELECT event_id FROM code_blocks WHERE id = $1`, [id]);
+    const blockEventId = blockEventRes.rows[0]?.event_id;
+    if (blockEventId) {
+      emitToContest(blockEventId, 'assignments_updated', { codeBlockId: id, source: 'code_block_updated' });
+      emitToContest(blockEventId, 'contest_updated', { eventId: blockEventId, source: 'code_block_updated' });
+    }
+
     return success(res, { id }, 'Challenge updated successfully.');
   } catch (err) {
     console.error('[Update Code Block Error]:', err);
@@ -244,7 +257,13 @@ async function updateCodeBlock(req, res) {
 async function deleteCodeBlock(req, res) {
   try {
     const { id } = req.params;
+    const existingBlock = await db.query(`SELECT event_id FROM code_blocks WHERE id = $1`, [id]);
+    const blockEventId = existingBlock.rows[0]?.event_id;
     await db.query(`DELETE FROM code_blocks WHERE id = $1`, [id]);
+    if (blockEventId) {
+      emitToContest(blockEventId, 'assignments_updated', { codeBlockId: id, source: 'code_block_deleted' });
+      emitToContest(blockEventId, 'contest_updated', { eventId: blockEventId, source: 'code_block_deleted' });
+    }
     return success(res, null, 'Challenge deleted successfully.');
   } catch (err) {
     console.error('[Delete Code Block Error]:', err);
@@ -412,6 +431,9 @@ async function assignFromLibrary(req, res) {
     const message = assign_to_students
       ? `Fetched "${sourceBlock.title}" into ${targetEvent.name} and assigned to ${assignedCount} active student(s).`
       : `Fetched "${sourceBlock.title}" into ${targetEvent.name}'s contest library.`;
+
+    emitToContest(event_id, 'assignments_updated', { roundId: round_id || null, source: 'library_assign' });
+    emitToContest(event_id, 'contest_updated', { eventId: event_id, source: 'library_assign' });
 
     return success(
       res,

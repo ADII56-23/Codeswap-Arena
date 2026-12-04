@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { roundApi, evaluationApi } from '../../services/api';
+import { pickCurrentRound } from '../../utils/roundLabel';
 import CodeEditor from '../../components/CodeEditor';
+import OutputPanel from '../../components/OutputPanel';
 import Loading from '../../components/Loading';
+import { useCodeExecution } from '../../hooks/useCodeExecution';
 import {
   Award,
   Edit3,
@@ -38,6 +41,26 @@ export default function OrganizerEvaluations() {
   const [evalStatus, setEvalStatus] = useState('completed');
   const [isSaving, setIsSaving] = useState(false);
 
+  const {
+    customInput,
+    setCustomInput,
+    execResult,
+    isRunning,
+    runCode,
+    resetExecution,
+  } = useCodeExecution();
+
+  const handleRunEvalCode = async (sourceCode) => {
+    if (!evalDetails?.evaluation) return;
+    await runCode({
+      language: evalDetails.evaluation.language,
+      sourceCode: sourceCode || '',
+      stdin: customInput,
+      codeBlockId: evalDetails.evaluation.code_block_id || null,
+      eventId,
+    });
+  };
+
   useEffect(() => {
     async function loadRounds() {
       try {
@@ -45,7 +68,8 @@ export default function OrganizerEvaluations() {
         if (res.success && res.data?.rounds) {
           const list = res.data.rounds;
           setRounds(list);
-          if (list.length > 0) setSelectedRoundId(list[0].id);
+          const defaultRound = pickCurrentRound(list);
+          if (defaultRound) setSelectedRoundId(defaultRound.id);
         }
       } catch (err) {
         console.error('Failed to load rounds:', err);
@@ -86,6 +110,7 @@ export default function OrganizerEvaluations() {
         setComments(ev.organizer_comments || '');
         setAdjustReason(ev.score_adjustment_reason || '');
         setEvalStatus(ev.status || 'completed');
+        resetExecution(res.data.testCaseResults?.[0]?.input_data || '');
         setReviewModalOpen(true);
       }
     } catch (err) {
@@ -260,6 +285,8 @@ export default function OrganizerEvaluations() {
                     readOnly={true}
                     height="240px"
                     title="Received Buggy Code"
+                    onRun={() => handleRunEvalCode(evalDetails.evaluation?.received_buggy_code)}
+                    isRunning={isRunning}
                   />
                 </div>
 
@@ -273,9 +300,25 @@ export default function OrganizerEvaluations() {
                     readOnly={true}
                     height="240px"
                     title="Submitted Corrected Code"
+                    onRun={() => handleRunEvalCode(evalDetails.evaluation?.corrected_code)}
+                    isRunning={isRunning}
                   />
                 </div>
               </div>
+
+              <OutputPanel
+                stdout={execResult?.stdout}
+                stderr={execResult?.stderr}
+                compileOutput={execResult?.compile_output}
+                status={execResult?.status}
+                executionTimeMs={execResult?.execution_time_ms}
+                engine={execResult?.engine}
+                runId={execResult?.run_id}
+                customInput={customInput}
+                onCustomInputChange={setCustomInput}
+                isRunning={isRunning}
+                onRun={() => handleRunEvalCode(evalDetails.evaluation?.corrected_code)}
+              />
 
               {/* Bug Explanation */}
               <div className="p-4 rounded-xl bg-[#0e0e11] border border-[#27272e]">

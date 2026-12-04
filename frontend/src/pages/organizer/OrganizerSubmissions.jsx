@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { roundApi, evaluationApi } from '../../services/api';
+import { pickCurrentRound } from '../../utils/roundLabel';
 import CodeEditor from '../../components/CodeEditor';
+import OutputPanel from '../../components/OutputPanel';
 import Loading from '../../components/Loading';
+import { useCodeExecution } from '../../hooks/useCodeExecution';
 import { FileCheck2, Eye, CheckCircle2, Clock, X, Code2 } from 'lucide-react';
 
 export default function OrganizerSubmissions() {
@@ -16,6 +19,26 @@ export default function OrganizerSubmissions() {
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const [previewData, setPreviewData] = useState(null);
 
+  const {
+    customInput,
+    setCustomInput,
+    execResult,
+    isRunning,
+    runCode,
+    resetExecution,
+  } = useCodeExecution();
+
+  const handleRunPreviewCode = async () => {
+    if (!previewData?.evaluation) return;
+    await runCode({
+      language: previewData.evaluation.language,
+      sourceCode: previewData.evaluation.corrected_code || '',
+      stdin: customInput,
+      codeBlockId: previewData.evaluation.code_block_id || null,
+      eventId,
+    });
+  };
+
   useEffect(() => {
     async function loadRounds() {
       try {
@@ -23,7 +46,8 @@ export default function OrganizerSubmissions() {
         if (res.success && res.data?.rounds) {
           const list = res.data.rounds;
           setRounds(list);
-          if (list.length > 0) setSelectedRoundId(list[0].id);
+          const defaultRound = pickCurrentRound(list);
+          if (defaultRound) setSelectedRoundId(defaultRound.id);
         }
       } catch (err) {
         console.error('Failed to load rounds:', err);
@@ -55,6 +79,7 @@ export default function OrganizerSubmissions() {
       const res = await evaluationApi.getEvaluationDetails(evalId);
       if (res.success && res.data) {
         setPreviewData(res.data);
+        resetExecution(res.data.testCaseResults?.[0]?.input_data || '');
         setPreviewModalOpen(true);
       }
     } catch (err) {
@@ -179,8 +204,24 @@ export default function OrganizerSubmissions() {
                   readOnly={true}
                   height="260px"
                   title="Corrected Solution"
+                  onRun={handleRunPreviewCode}
+                  isRunning={isRunning}
                 />
               </div>
+
+              <OutputPanel
+                stdout={execResult?.stdout}
+                stderr={execResult?.stderr}
+                compileOutput={execResult?.compile_output}
+                status={execResult?.status}
+                executionTimeMs={execResult?.execution_time_ms}
+                engine={execResult?.engine}
+                runId={execResult?.run_id}
+                customInput={customInput}
+                onCustomInputChange={setCustomInput}
+                isRunning={isRunning}
+                onRun={handleRunPreviewCode}
+              />
 
               {/* Bug Explanation */}
               {previewData.evaluation?.bug_explanation && (

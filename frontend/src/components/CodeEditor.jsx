@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Editor from '@monaco-editor/react';
-import { Copy, Check, RotateCcw, Code, ZoomIn, ZoomOut } from 'lucide-react';
+import { Copy, Check, RotateCcw, Code, ZoomIn, ZoomOut, Play } from 'lucide-react';
 
 const LANGUAGE_MAP = {
   python: 'python',
@@ -17,6 +17,8 @@ export default function CodeEditor({
   readOnly = false,
   height = '500px',
   onReset,
+  onRun,
+  isRunning = false,
   title = 'Code Workspace',
 }) {
   const [copied, setCopied] = useState(false);
@@ -90,6 +92,19 @@ export default function CodeEditor({
           </button>
 
           <div className="w-[1px] h-4 bg-slate-700 mx-1"></div>
+
+          {onRun && (
+            <button
+              type="button"
+              onClick={onRun}
+              disabled={isRunning}
+              className="px-2.5 py-1 rounded-lg bg-[#facc15] hover:bg-[#fde047] disabled:opacity-50 text-black font-bold transition-colors flex items-center gap-1 text-xs shadow-sm"
+              title="Run Code in Terminal"
+            >
+              <Play className={`w-3 h-3 ${isRunning ? 'animate-spin' : 'fill-current'}`} />
+              <span>{isRunning ? 'Running...' : 'Run'}</span>
+            </button>
+          )}
 
           {onReset && (
             <button

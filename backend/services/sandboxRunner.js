@@ -1,13 +1,30 @@
-const { exec, spawn } = require('child_process');
+const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { v4: uuidv4 } = require('uuid');
 
 /**
+ * Checks whether a compiler/runtime failure came from a missing or broken
+ * local toolchain rather than user syntax/logic errors.
+ */
+function isEnvironmentFailure(res) {
+  if (!res) return true;
+  if (res.spawnError) return true;
+  const combined = `${res.stderr || ''}\n${res.stdout || ''}`.toLowerCase();
+  return (
+    combined.includes('cannot execute the specified program') ||
+    combined.includes('illegal system dll relocation') ||
+    combined.includes('is not recognized as an internal or external command') ||
+    combined.includes('enoent') ||
+    combined.includes('no such file or directory') ||
+    (res.timedOut && !combined.trim())
+  );
+}
+
+/**
  * Built-in Isolated Sandbox Runner
  * Used when external Judge0 instance is unconfigured or unreachable.
- * Implements strict timeouts, memory limits, and process isolation.
  */
 async function runInSandbox({ language, sourceCode, stdin = '', timeLimitMs = 3000 }) {
   const startTime = Date.now();
@@ -15,19 +32,34 @@ async function runInSandbox({ language, sourceCode, stdin = '', timeLimitMs = 30
   fs.mkdirSync(tempDir, { recursive: true });
 
   try {
-    switch (language.toLowerCase()) {
+    const normLang = String(language || '').toLowerCase();
+    switch (normLang) {
       case 'python':
-      case 'python3': {
+      case 'python3':
+      case 'py': {
         const filePath = path.join(tempDir, 'solution.py');
         fs.writeFileSync(filePath, sourceCode);
-        return await executeSubprocess('python', [filePath], stdin, tempDir, timeLimitMs, startTime);
+        const candidates = os.platform() === 'win32' ? ['python', 'py', 'python3'] : ['python3', 'python'];
+        let lastRes = null;
+        for (const cmd of candidates) {
+          lastRes = await executeSubprocess(cmd, [filePath], stdin, tempDir, timeLimitMs, startTime);
+          if (!lastRes.envFailure) return lastRes;
+        }
+        return lastRes;
       }
 
       case 'javascript':
-      case 'node': {
+      case 'node':
+      case 'js': {
         const filePath = path.join(tempDir, 'solution.js');
         fs.writeFileSync(filePath, sourceCode);
-        return await executeSubprocess('node', [filePath], stdin, tempDir, timeLimitMs, startTime);
+        const candidates = ['node', 'nodejs'];
+        let lastRes = null;
+        for (const cmd of candidates) {
+          lastRes = await executeSubprocess(cmd, [filePath], stdin, tempDir, timeLimitMs, startTime);
+          if (!lastRes.envFailure) return lastRes;
+        }
+        return lastRes;
       }
 
       case 'cpp':
@@ -36,14 +68,23 @@ async function runInSandbox({ language, sourceCode, stdin = '', timeLimitMs = 30
         const binPath = path.join(tempDir, os.platform() === 'win32' ? 'solution.exe' : 'solution');
         fs.writeFileSync(srcPath, sourceCode);
 
-        // Compile
-        const compileRes = await runCommand(`g++ -O2 -std=c++17 "${srcPath}" -o "${binPath}"`, tempDir, 5000);
+        const compileRes = await spawnCommand('g++', ['-O2', '-std=c++17', srcPath, '-o', binPath], tempDir, 10000);
         if (compileRes.exitCode !== 0) {
+          if (isEnvironmentFailure(compileRes)) {
+            return {
+              status: 'Execution Failed',
+              envFailure: true,
+              stdout: '',
+              stderr: (compileRes.stderr || compileRes.stdout || 'C++ compiler (g++) unavailable in local environment.').trim(),
+              compile_output: '',
+              execution_time_ms: Date.now() - startTime
+            };
+          }
           return {
             status: 'Compilation Error',
             stdout: '',
             stderr: '',
-            compile_output: compileRes.stderr || compileRes.stdout,
+            compile_output: (compileRes.stderr || compileRes.stdout).trim(),
             execution_time_ms: Date.now() - startTime
           };
         }
@@ -56,13 +97,23 @@ async function runInSandbox({ language, sourceCode, stdin = '', timeLimitMs = 30
         const binPath = path.join(tempDir, os.platform() === 'win32' ? 'solution.exe' : 'solution');
         fs.writeFileSync(srcPath, sourceCode);
 
-        const compileRes = await runCommand(`gcc -O2 "${srcPath}" -o "${binPath}"`, tempDir, 5000);
+        const compileRes = await spawnCommand('gcc', ['-O2', srcPath, '-o', binPath], tempDir, 10000);
         if (compileRes.exitCode !== 0) {
+          if (isEnvironmentFailure(compileRes)) {
+            return {
+              status: 'Execution Failed',
+              envFailure: true,
+              stdout: '',
+              stderr: (compileRes.stderr || compileRes.stdout || 'C compiler (gcc) unavailable in local environment.').trim(),
+              compile_output: '',
+              execution_time_ms: Date.now() - startTime
+            };
+          }
           return {
             status: 'Compilation Error',
             stdout: '',
             stderr: '',
-            compile_output: compileRes.stderr || compileRes.stdout,
+            compile_output: (compileRes.stderr || compileRes.stdout).trim(),
             execution_time_ms: Date.now() - startTime
           };
         }
@@ -71,21 +122,35 @@ async function runInSandbox({ language, sourceCode, stdin = '', timeLimitMs = 30
       }
 
       case 'java': {
-        const srcPath = path.join(tempDir, 'Solution.java');
+        const publicMatch = String(sourceCode).match(/\bpublic\s+(?:final\s+|abstract\s+)?class\s+([A-Za-z_]\w*)/);
+        const mainClassMatch = String(sourceCode).match(/\bclass\s+([A-Za-z_]\w*)[\s\S]*?\bstatic\s+void\s+main\b/);
+        const className = (publicMatch && publicMatch[1]) || (mainClassMatch && mainClassMatch[1]) || 'Solution';
+
+        const srcPath = path.join(tempDir, `${className}.java`);
         fs.writeFileSync(srcPath, sourceCode);
 
-        const compileRes = await runCommand(`javac "${srcPath}"`, tempDir, 6000);
+        const compileRes = await spawnCommand('javac', [srcPath], tempDir, 15000);
         if (compileRes.exitCode !== 0) {
+          if (isEnvironmentFailure(compileRes)) {
+            return {
+              status: 'Execution Failed',
+              envFailure: true,
+              stdout: '',
+              stderr: (compileRes.stderr || compileRes.stdout || 'Java compiler (javac) unavailable or timed out in local environment.').trim(),
+              compile_output: '',
+              execution_time_ms: Date.now() - startTime
+            };
+          }
           return {
             status: 'Compilation Error',
             stdout: '',
             stderr: '',
-            compile_output: compileRes.stderr || compileRes.stdout,
+            compile_output: (compileRes.stderr || compileRes.stdout).trim(),
             execution_time_ms: Date.now() - startTime
           };
         }
 
-        return await executeSubprocess('java', ['-cp', tempDir, 'Solution'], stdin, tempDir, timeLimitMs, startTime);
+        return await executeSubprocess('java', ['-cp', tempDir, className], stdin, tempDir, Math.max(timeLimitMs, 6000), startTime);
       }
 
       default:
@@ -93,28 +158,61 @@ async function runInSandbox({ language, sourceCode, stdin = '', timeLimitMs = 30
     }
   } catch (err) {
     return {
-      status: 'Runtime Error',
+      status: 'Execution Failed',
+      envFailure: true,
       stdout: '',
       stderr: err.message,
       compile_output: '',
       execution_time_ms: Date.now() - startTime
     };
   } finally {
-    // Cleanup temporary directory
     try {
       fs.rmSync(tempDir, { recursive: true, force: true });
     } catch (_) {}
   }
 }
 
-function runCommand(cmd, cwd, timeout) {
+function spawnCommand(command, args, cwd, timeoutMs) {
   return new Promise((resolve) => {
-    exec(cmd, { cwd, timeout, maxBuffer: 1024 * 1024 }, (err, stdout, stderr) => {
-      resolve({
-        exitCode: err ? (err.code || 1) : 0,
-        stdout: stdout || '',
-        stderr: stderr || ''
-      });
+    let stdout = '';
+    let stderr = '';
+    let timedOut = false;
+    let settled = false;
+
+    const finish = (payload) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(payload);
+    };
+
+    const timer = setTimeout(() => {
+      timedOut = true;
+      try { child?.kill('SIGKILL'); } catch (_) {}
+      finish({ exitCode: 1, stdout, stderr, timedOut: true, spawnError: false });
+    }, timeoutMs);
+
+    let child;
+    try {
+      child = spawn(command, args, { cwd, windowsHide: true });
+    } catch (syncErr) {
+      return finish({ exitCode: 1, stdout: '', stderr: syncErr.message, timedOut: false, spawnError: true });
+    }
+
+    child.stdout.on('data', (d) => {
+      if (stdout.length < 50000) stdout += d.toString();
+    });
+
+    child.stderr.on('data', (d) => {
+      if (stderr.length < 50000) stderr += d.toString();
+    });
+
+    child.on('error', (err) => {
+      finish({ exitCode: 1, stdout: '', stderr: err.message, timedOut: false, spawnError: true });
+    });
+
+    child.on('close', (code) => {
+      finish({ exitCode: code ?? 1, stdout, stderr, timedOut, spawnError: false });
     });
   });
 }
@@ -124,20 +222,40 @@ function executeSubprocess(command, args, stdin, cwd, timeoutMs, startTime) {
     let stdout = '';
     let stderr = '';
     let timedOut = false;
+    let settled = false;
 
-    const child = spawn(command, args, { cwd });
+    const finish = (payload) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(payload);
+    };
 
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill('SIGKILL');
+      try { child?.kill('SIGKILL'); } catch (_) {}
     }, timeoutMs);
 
-    if (stdin) {
-      child.stdin.write(stdin);
-      child.stdin.end();
-    } else {
-      child.stdin.end();
+    let child;
+    try {
+      child = spawn(command, args, { cwd, windowsHide: true });
+    } catch (syncErr) {
+      return finish({
+        status: 'Execution Failed',
+        envFailure: true,
+        stdout: '',
+        stderr: `Environment execution error: ${syncErr.message}`,
+        compile_output: '',
+        execution_time_ms: Date.now() - startTime
+      });
     }
+
+    child.stdin.on('error', () => {});
+    if (stdin !== undefined && stdin !== null && String(stdin).length > 0) {
+      const normalizedStdin = String(stdin).endsWith('\n') ? String(stdin) : `${stdin}\n`;
+      child.stdin.write(normalizedStdin);
+    }
+    child.stdin.end();
 
     child.stdout.on('data', (data) => {
       if (stdout.length < 50000) {
@@ -152,11 +270,10 @@ function executeSubprocess(command, args, stdin, cwd, timeoutMs, startTime) {
     });
 
     child.on('close', (code) => {
-      clearTimeout(timer);
       const executionTime = Date.now() - startTime;
 
       if (timedOut) {
-        return resolve({
+        return finish({
           status: 'Time Limit Exceeded',
           stdout: stdout.trim(),
           stderr: 'Execution timed out.',
@@ -165,8 +282,25 @@ function executeSubprocess(command, args, stdin, cwd, timeoutMs, startTime) {
         });
       }
 
+      const rawCombined = `${stderr}\n${stdout}`.toLowerCase();
+      if (
+        code !== 0 &&
+        (rawCombined.includes('illegal system dll relocation') ||
+          rawCombined.includes('cannot execute the specified program') ||
+          rawCombined.includes('is not recognized'))
+      ) {
+        return finish({
+          status: 'Execution Failed',
+          envFailure: true,
+          stdout: '',
+          stderr: stderr.trim() || `Environment execution failed for ${command}`,
+          compile_output: '',
+          execution_time_ms: executionTime
+        });
+      }
+
       if (code !== 0) {
-        return resolve({
+        return finish({
           status: 'Runtime Error',
           stdout: stdout.trim(),
           stderr: stderr.trim() || `Process exited with code ${code}`,
@@ -175,7 +309,7 @@ function executeSubprocess(command, args, stdin, cwd, timeoutMs, startTime) {
         });
       }
 
-      resolve({
+      finish({
         status: 'Accepted',
         stdout: stdout.trim(),
         stderr: stderr.trim(),
@@ -185,11 +319,11 @@ function executeSubprocess(command, args, stdin, cwd, timeoutMs, startTime) {
     });
 
     child.on('error', (err) => {
-      clearTimeout(timer);
-      resolve({
+      finish({
         status: 'Execution Failed',
+        envFailure: true,
         stdout: '',
-        stderr: `Environment execution error: ${err.message}. (Ensure runtime for ${command} is installed or configure Judge0 API)`,
+        stderr: `Environment execution error: ${err.message}. (Ensure runtime for ${command} is installed or Judge0 fallback is reachable)`,
         compile_output: '',
         execution_time_ms: Date.now() - startTime
       });

@@ -16,3 +16,15 @@ export function formatRoundTitle(round) {
   }
   return stripped ? `Round ${num}: ${stripped}` : `Round ${num}`;
 }
+
+/**
+ * Selects the current active round (first round whose status is not 'completed'),
+ * falling back to the final round if all rounds are completed.
+ *
+ * @param {Array<object>} rounds
+ * @returns {object|null}
+ */
+export function pickCurrentRound(rounds) {
+  if (!Array.isArray(rounds) || rounds.length === 0) return null;
+  return rounds.find((r) => r.status !== 'completed') || rounds[rounds.length - 1];
+}

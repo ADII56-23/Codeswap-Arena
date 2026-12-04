@@ -3,7 +3,9 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { codeBlockApi, eventApi, roundApi } from '../../services/api';
 import { formatRoundTitle } from '../../utils/roundLabel';
 import CodeEditor from '../../components/CodeEditor';
+import OutputPanel from '../../components/OutputPanel';
 import Loading from '../../components/Loading';
+import { useCodeExecution } from '../../hooks/useCodeExecution';
 import { Code2, Plus, Edit3, Trash2, Check, X, Shield, Send, Search, CheckCircle2 } from 'lucide-react';
 
 const LANGUAGES = [
@@ -57,6 +59,25 @@ export default function CodeLibrary() {
   });
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const {
+    customInput,
+    setCustomInput,
+    execResult,
+    isRunning,
+    runCode,
+    resetExecution,
+  } = useCodeExecution();
+
+  const handleRunLibraryCode = async () => {
+    await runCode({
+      language: formData.language,
+      sourceCode: formData.original_code,
+      stdin: customInput,
+      codeBlockId: editingBlock?.id || null,
+      eventId: eventId || formData.event_id || null,
+    });
+  };
 
   // Assign / Fetch to Contest & Students Modal
   const [assignModalOpen, setAssignModalOpen] = useState(false);
@@ -196,6 +217,7 @@ export default function CodeLibrary() {
       ],
     });
     setErrorMsg('');
+    resetExecution('');
     setModalOpen(true);
   };
 
@@ -224,6 +246,7 @@ export default function CodeLibrary() {
           test_cases: testCases.length > 0 ? testCases : [{ input_data: '', expected_output: '', is_hidden: false, marks: 10 }],
         });
         setErrorMsg('');
+        resetExecution(testCases?.[0]?.input_data || '');
         setModalOpen(true);
       }
     } catch (err) {
@@ -724,7 +747,25 @@ export default function CodeLibrary() {
                   language={formData.language}
                   height="260px"
                   title="Original Solution"
+                  onRun={handleRunLibraryCode}
+                  isRunning={isRunning}
                 />
+
+                <div className="mt-3">
+                  <OutputPanel
+                    stdout={execResult?.stdout}
+                    stderr={execResult?.stderr}
+                    compileOutput={execResult?.compile_output}
+                    status={execResult?.status}
+                    executionTimeMs={execResult?.execution_time_ms}
+                    engine={execResult?.engine}
+                    runId={execResult?.run_id}
+                    customInput={customInput}
+                    onCustomInputChange={setCustomInput}
+                    isRunning={isRunning}
+                    onRun={handleRunLibraryCode}
+                  />
+                </div>
               </div>
 
               {/* Test Cases Manager */}

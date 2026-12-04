@@ -3,6 +3,7 @@ const db = require('../database/db');
 const { success, error } = require('../utils/response');
 const { logAudit } = require('../utils/auditLogger');
 const { emitToContest } = require('../socket/socketManager');
+const { computeServerRemainingSeconds } = require('../utils/roundTimer');
 
 const VALID_TRANSITIONS = {
   preparation: ['bug_introduction'],
@@ -14,20 +15,6 @@ const VALID_TRANSITIONS = {
   results: ['completed'],
   completed: []
 };
-
-function computeServerRemainingSeconds(round, now = new Date()) {
-  let serverRemainingSeconds = round.time_remaining_seconds || 0;
-  if (round.status === 'bug_introduction' && round.bug_intro_start_time && !round.timer_paused_at) {
-    const elapsed = Math.floor((now - new Date(round.bug_intro_start_time)) / 1000);
-    const totalSeconds = (round.bug_intro_duration_minutes || 20) * 60;
-    serverRemainingSeconds = Math.max(0, totalSeconds - elapsed);
-  } else if (round.status === 'debugging' && round.debug_start_time && !round.timer_paused_at) {
-    const elapsed = Math.floor((now - new Date(round.debug_start_time)) / 1000);
-    const totalSeconds = (round.debug_duration_minutes || 30) * 60;
-    serverRemainingSeconds = Math.max(0, totalSeconds - elapsed);
-  }
-  return serverRemainingSeconds;
-}
 
 // GET /api/events/:id/rounds
 async function getRoundsByEvent(req, res) {
@@ -48,7 +35,8 @@ async function getRoundsByEvent(req, res) {
     const now = new Date();
     const rounds = result.rows.map((round) => ({
       ...round,
-      server_remaining_seconds: computeServerRemainingSeconds(round, now)
+      server_remaining_seconds: computeServerRemainingSeconds(round, now),
+      server_time: now.toISOString()
     }));
 
     return success(res, { rounds });
@@ -88,6 +76,8 @@ async function createRound(req, res) {
       ]
     );
 
+    emitToContest(id, 'contest_updated', { eventId: id, roundId, source: 'round_created' });
+
     return success(res, { id: roundId, round_number: nextNumber }, 'Round created successfully.', 201);
   } catch (err) {
     console.error('[Create Round Error]:', err);
@@ -105,6 +95,7 @@ async function updateRound(req, res) {
     if (roundRes.rows.length === 0) return error(res, 'Round not found.', 404);
     const round = roundRes.rows[0];
 
+    const parsedBugMins = bug_intro_duration_minutes ? parseInt(bug_intro_duration_minutes, 10) : null;
     await db.query(
       `UPDATE rounds SET
         round_name = COALESCE($1, round_name),
@@ -112,17 +103,24 @@ async function updateRound(req, res) {
         bug_intro_duration_minutes = COALESCE($3, bug_intro_duration_minutes),
         debug_duration_minutes = COALESCE($4, debug_duration_minutes),
         max_errors = COALESCE($5, max_errors),
+        time_remaining_seconds = CASE
+          WHEN status = 'preparation' AND $3 IS NOT NULL THEN ($3::int * 60)
+          ELSE time_remaining_seconds
+        END,
         updated_at = CURRENT_TIMESTAMP
        WHERE id = $6`,
       [
         round_name || null,
         description !== undefined ? description : null,
-        bug_intro_duration_minutes ? parseInt(bug_intro_duration_minutes, 10) : null,
+        parsedBugMins,
         debug_duration_minutes ? parseInt(debug_duration_minutes, 10) : null,
         max_errors ? parseInt(max_errors, 10) : null,
         id
       ]
     );
+
+    emitToContest(round.event_id, 'round_status_change', { roundId: id, status: round.status, updated: true });
+    emitToContest(round.event_id, 'contest_updated', { eventId: round.event_id, roundId: id, source: 'round_updated' });
 
     return success(res, { id }, 'Round settings updated successfully.');
   } catch (err) {
@@ -306,16 +304,43 @@ async function pauseRound(req, res) {
     const now = new Date();
 
     const roundRes = await db.query(`SELECT * FROM rounds WHERE id = $1`, [id]);
+    if (roundRes.rows.length === 0) return error(res, 'Round not found.', 404);
     const round = roundRes.rows[0];
 
+    if (round.status !== 'bug_introduction' && round.status !== 'debugging') {
+      return error(res, `Timer can only be paused during bug introduction or debugging (current: '${round.status}').`, 400);
+    }
+
+    const remainingSeconds = computeServerRemainingSeconds(round, now);
+
     await db.query(
-      `UPDATE rounds SET timer_paused_at = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
-      [now, id]
+      `UPDATE rounds
+       SET timer_paused_at = COALESCE(timer_paused_at, $1),
+           time_remaining_seconds = $2,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $3`,
+      [now, remainingSeconds, id]
     );
 
-    emitToContest(round.event_id, 'timer_paused', { roundId: id, pausedAt: now.toISOString() });
+    emitToContest(round.event_id, 'timer_paused', {
+      roundId: id,
+      status: round.status,
+      remainingSeconds,
+      pausedAt: now.toISOString(),
+      serverTime: now.toISOString()
+    });
 
-    return success(res, null, 'Round timer paused.');
+    return success(
+      res,
+      {
+        id,
+        status: round.status,
+        timer_paused_at: (round.timer_paused_at || now).toISOString(),
+        server_remaining_seconds: remainingSeconds,
+        server_time: now.toISOString()
+      },
+      'Round timer paused.'
+    );
   } catch (err) {
     console.error('[Pause Round Error]:', err);
     return error(res, 'Failed to pause round.', 500, err.message);
@@ -328,16 +353,62 @@ async function resumeRound(req, res) {
     const { id } = req.params;
     const now = new Date();
     const roundRes = await db.query(`SELECT * FROM rounds WHERE id = $1`, [id]);
+    if (roundRes.rows.length === 0) return error(res, 'Round not found.', 404);
     const round = roundRes.rows[0];
 
-    await db.query(
-      `UPDATE rounds SET timer_paused_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
-      [id]
+    if (round.status !== 'bug_introduction' && round.status !== 'debugging') {
+      return error(res, `Timer can only be resumed during bug introduction or debugging (current: '${round.status}').`, 400);
+    }
+
+    const totalSeconds =
+      round.status === 'bug_introduction'
+        ? (round.bug_intro_duration_minutes || 15) * 60
+        : (round.debug_duration_minutes || 25) * 60;
+    const remainingSeconds = computeServerRemainingSeconds(round, now);
+    const alreadyElapsedSeconds = Math.max(0, totalSeconds - remainingSeconds);
+    const shiftedStartTime = new Date(now.getTime() - alreadyElapsedSeconds * 1000);
+
+    if (round.status === 'bug_introduction') {
+      await db.query(
+        `UPDATE rounds
+         SET timer_paused_at = NULL,
+             bug_intro_start_time = $1,
+             time_remaining_seconds = $2,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $3`,
+        [shiftedStartTime, remainingSeconds, id]
+      );
+    } else {
+      await db.query(
+        `UPDATE rounds
+         SET timer_paused_at = NULL,
+             debug_start_time = $1,
+             time_remaining_seconds = $2,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $3`,
+        [shiftedStartTime, remainingSeconds, id]
+      );
+    }
+
+    emitToContest(round.event_id, 'timer_resumed', {
+      roundId: id,
+      status: round.status,
+      remainingSeconds,
+      resumedAt: now.toISOString(),
+      serverTime: now.toISOString()
+    });
+
+    return success(
+      res,
+      {
+        id,
+        status: round.status,
+        timer_paused_at: null,
+        server_remaining_seconds: remainingSeconds,
+        server_time: now.toISOString()
+      },
+      'Round timer resumed.'
     );
-
-    emitToContest(round.event_id, 'timer_resumed', { roundId: id, resumedAt: now.toISOString() });
-
-    return success(res, null, 'Round timer resumed.');
   } catch (err) {
     console.error('[Resume Round Error]:', err);
     return error(res, 'Failed to resume round.', 500, err.message);
@@ -348,17 +419,49 @@ async function resumeRound(req, res) {
 async function lockSubmissions(req, res) {
   try {
     const { id } = req.params;
+    const now = new Date();
     const roundRes = await db.query(`SELECT * FROM rounds WHERE id = $1`, [id]);
+    if (roundRes.rows.length === 0) return error(res, 'Round not found.', 404);
     const round = roundRes.rows[0];
+    const remainingSeconds = (round.debug_duration_minutes || 25) * 60;
 
-    await db.query(
-      `UPDATE rounds SET status = 'swap_configuration', updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
+    // Ensure every assigned active non-eliminated participant has a submission row ready for swapping
+    const missingSubsRes = await db.query(
+      `SELECT ca.participant_id, ca.code_block_id, cb.original_code
+       FROM code_assignments ca
+       JOIN participants p ON ca.participant_id = p.id
+       JOIN code_blocks cb ON ca.code_block_id = cb.id
+       LEFT JOIN modification_submissions ms
+         ON ms.round_id = ca.round_id AND ms.participant_id = ca.participant_id
+       WHERE ca.round_id = $1
+         AND p.status = 'active'
+         AND COALESCE(p.is_eliminated, FALSE) = FALSE
+         AND ms.id IS NULL`,
       [id]
     );
 
-    emitToContest(round.event_id, 'submissions_locked', { roundId: id });
+    for (const row of missingSubsRes.rows) {
+      await db.query(
+        `INSERT INTO modification_submissions (id, round_id, event_id, participant_id, code_block_id, modified_code, error_count, changed_lines, status, submission_time)
+         VALUES ($1, $2, $3, $4, $5, $6, 0, '[]', 'auto_submitted', CURRENT_TIMESTAMP)
+         ON CONFLICT (round_id, participant_id) DO NOTHING`,
+        [uuidv4(), id, round.event_id, row.participant_id, row.code_block_id, row.original_code || '']
+      );
+    }
 
-    return success(res, { status: 'swap_configuration' }, 'Bug submissions locked. Round is now in Swap Configuration.');
+    await db.query(
+      `UPDATE rounds
+       SET status = 'swap_configuration',
+           timer_paused_at = NULL,
+           time_remaining_seconds = $1,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2`,
+      [remainingSeconds, id]
+    );
+
+    emitToContest(round.event_id, 'submissions_locked', { roundId: id, remainingSeconds, serverTime: now.toISOString() });
+
+    return success(res, { status: 'swap_configuration', autoFinalizedCount: missingSubsRes.rows.length }, 'Bug submissions locked. Round is now in Swap Configuration.');
   } catch (err) {
     console.error('[Lock Submissions Error]:', err);
     return error(res, 'Failed to lock submissions.', 500, err.message);

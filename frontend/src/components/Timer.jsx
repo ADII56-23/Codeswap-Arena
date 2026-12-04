@@ -1,31 +1,38 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Clock, AlertCircle, Pause } from 'lucide-react';
 
 export default function Timer({ initialSeconds = 0, isPaused = false, status = 'live', onExpire }) {
-  const [secondsLeft, setSecondsLeft] = useState(initialSeconds);
+  const normalizedInitial = Math.max(0, Math.round(Number(initialSeconds) || 0));
+  const [secondsLeft, setSecondsLeft] = useState(normalizedInitial);
+  const endTimestampRef = useRef(Date.now() + normalizedInitial * 1000);
+  const expiredFiredRef = useRef(false);
+  const onExpireRef = useRef(onExpire);
+  onExpireRef.current = onExpire;
 
   const isCountdownActive = !isPaused && ['bug_introduction', 'debugging', 'live'].includes(status);
 
   useEffect(() => {
-    setSecondsLeft(initialSeconds);
-  }, [initialSeconds]);
+    setSecondsLeft(normalizedInitial);
+    endTimestampRef.current = Date.now() + normalizedInitial * 1000;
+    expiredFiredRef.current = normalizedInitial <= 0;
+  }, [normalizedInitial, isPaused, status]);
 
   useEffect(() => {
-    if (!isCountdownActive || secondsLeft <= 0) return;
+    if (!isCountdownActive || normalizedInitial <= 0) return;
 
-    const interval = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(interval);
-          if (onExpire) onExpire();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((endTimestampRef.current - Date.now()) / 1000));
+      setSecondsLeft(remaining);
+      if (remaining === 0 && !expiredFiredRef.current) {
+        expiredFiredRef.current = true;
+        onExpireRef.current?.();
+      }
+    };
 
+    tick();
+    const interval = setInterval(tick, 250);
     return () => clearInterval(interval);
-  }, [secondsLeft, isCountdownActive, onExpire]);
+  }, [isCountdownActive, normalizedInitial]);
 
   const hours = Math.floor(secondsLeft / 3600);
   const minutes = Math.floor((secondsLeft % 3600) / 60);

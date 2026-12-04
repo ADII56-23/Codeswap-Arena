@@ -1,10 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { studentApi, executionApi } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import { studentApi } from '../../services/api';
 import CodeEditor from '../../components/CodeEditor';
 import OutputPanel from '../../components/OutputPanel';
 import Timer from '../../components/Timer';
 import Loading from '../../components/Loading';
+import { useContestTimerSync } from '../../hooks/useContestTimerSync';
+import { useCodeExecution } from '../../hooks/useCodeExecution';
 import {
   ShieldCheck,
   Play,
@@ -15,7 +18,8 @@ import {
   Lock,
   ArrowLeft,
   Sparkles,
-  HelpCircle
+  HelpCircle,
+  Repeat2
 } from 'lucide-react';
 
 export default function DebugWorkspace() {
@@ -24,18 +28,49 @@ export default function DebugWorkspace() {
   const [bugExplanation, setBugExplanation] = useState('');
   const [loading, setLoading] = useState(true);
 
-  // Execution states
-  const [customInput, setCustomInput] = useState('');
-  const [execResult, setExecResult] = useState(null);
-  const [isRunning, setIsRunning] = useState(false);
+  const {
+    customInput,
+    setCustomInput,
+    execResult,
+    isRunning,
+    runCode,
+  } = useCodeExecution();
 
   // Submission states
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [timedOutSubmitted, setTimedOutSubmitted] = useState(false);
   const [evalResult, setEvalResult] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
 
+  const autoSubmitTriggeredRef = useRef(false);
+  const loadedSwapIdRef = useRef(null);
+  const latestCodeRef = useRef(code);
+  latestCodeRef.current = code;
+  const latestExplanationRef = useRef(bugExplanation);
+  latestExplanationRef.current = bugExplanation;
+
+  const { user } = useAuth();
   const navigate = useNavigate();
+
+  const refreshRoundTimer = async () => {
+    try {
+      const res = await studentApi.getMyTask();
+      if (res.success && res.data) {
+        setTaskData((prev) => {
+          if (!prev) return res.data;
+          return {
+            ...prev,
+            phase: res.data.phase,
+            round: res.data.round,
+            message: res.data.message,
+            task: res.data.task ?? (res.data.phase === 'debugging' ? prev.task : null),
+            existingSubmission: res.data.existingSubmission ?? (res.data.phase === 'debugging' ? prev.existingSubmission : null),
+          };
+        });
+      }
+    } catch (_) {}
+  };
 
   useEffect(() => {
     async function loadTask() {
@@ -43,13 +78,6 @@ export default function DebugWorkspace() {
         const res = await studentApi.getMyTask();
         if (res.success && res.data) {
           setTaskData(res.data);
-          const received = res.data.task?.received_buggy_code || '';
-          const existing = res.data.existingSubmission?.corrected_code;
-          setCode(existing || received);
-          if (existing) {
-            setSubmitted(true);
-            setBugExplanation(res.data.existingSubmission?.bug_explanation || '');
-          }
         }
       } catch (err) {
         console.error('Failed to load debug task:', err);
@@ -60,28 +88,64 @@ export default function DebugWorkspace() {
     loadTask();
   }, []);
 
+  useEffect(() => {
+    const swapId = taskData?.task?.swap_assignment_id;
+    const received = taskData?.task?.received_buggy_code;
+    const existing = taskData?.existingSubmission?.corrected_code;
+    if (!swapId && typeof received !== 'string') return;
+
+    const targetId = swapId || taskData?.task?.code_block_id || 'active-swap';
+    if (loadedSwapIdRef.current !== targetId || (!latestCodeRef.current && (existing || received))) {
+      loadedSwapIdRef.current = targetId;
+      setCode(existing || received || '');
+      if (existing) {
+        setSubmitted(true);
+        setBugExplanation(taskData?.existingSubmission?.bug_explanation || '');
+      } else {
+        setSubmitted(false);
+      }
+      if (taskData?.task?.public_test_cases?.[0]?.input_data) {
+        setCustomInput((cur) => cur || taskData.task.public_test_cases[0].input_data);
+      }
+    }
+  }, [
+    taskData?.task?.swap_assignment_id,
+    taskData?.task?.code_block_id,
+    taskData?.task?.received_buggy_code,
+    taskData?.existingSubmission?.corrected_code,
+    taskData?.existingSubmission?.bug_explanation,
+    taskData?.task?.public_test_cases,
+  ]);
+
+  const contestEventId = user?.eventId || user?.event_id || taskData?.round?.event_id;
+  useContestTimerSync(contestEventId, (evName, payload) => {
+    if ((evName === 'timer_paused' || evName === 'timer_resumed') && payload) {
+      setTaskData((prev) =>
+        prev?.round && prev.round.id === payload.roundId
+          ? {
+              ...prev,
+              round: {
+                ...prev.round,
+                server_remaining_seconds: payload.remainingSeconds ?? prev.round.server_remaining_seconds,
+                timer_paused_at: evName === 'timer_paused' ? (payload.pausedAt || new Date().toISOString()) : null,
+              },
+            }
+          : prev
+      );
+    }
+    refreshRoundTimer();
+  }, Boolean(contestEventId));
+
   const handleRunCode = async () => {
     if (!taskData?.task) return;
-    setIsRunning(true);
     setErrorMsg('');
-
-    try {
-      const res = await executionApi.runCode({
-        language: taskData.task.language,
-        source_code: code,
-        stdin: customInput,
-        code_block_id: taskData.task.code_block_id,
-        event_id: taskData.round?.event_id,
-      });
-
-      if (res.success && res.data) {
-        setExecResult(res.data);
-      }
-    } catch (err) {
-      setErrorMsg(err.message || 'Execution failed.');
-    } finally {
-      setIsRunning(false);
-    }
+    await runCode({
+      language: taskData.task.language,
+      sourceCode: code,
+      stdin: customInput,
+      codeBlockId: taskData.task.code_block_id,
+      eventId: taskData.round?.event_id,
+    });
   };
 
   const handleSubmitDebugSolution = async () => {
@@ -111,16 +175,99 @@ export default function DebugWorkspace() {
     }
   };
 
+  const handleAutoSubmitOnTimeout = useCallback(async () => {
+    if (
+      submitted ||
+      isSubmitting ||
+      autoSubmitTriggeredRef.current ||
+      !taskData?.task ||
+      !taskData?.round ||
+      taskData.phase !== 'debugging' ||
+      taskData.round.timer_paused_at
+    ) {
+      return;
+    }
+
+    autoSubmitTriggeredRef.current = true;
+    setIsSubmitting(true);
+    setErrorMsg('');
+
+    try {
+      const res = await studentApi.submitDebuggingSolution({
+        swap_assignment_id: taskData.task.swap_assignment_id,
+        round_id: taskData.round.id,
+        code_block_id: taskData.task.code_block_id,
+        corrected_code: latestCodeRef.current || taskData.task.received_buggy_code,
+        bug_explanation: latestExplanationRef.current,
+        language: taskData.task.language,
+        auto_submitted: true,
+      });
+
+      if (res.success && res.data) {
+        setSubmitted(true);
+        setTimedOutSubmitted(true);
+        setEvalResult(res.data.evaluation);
+      }
+    } catch (err) {
+      setErrorMsg(err.message || 'Auto-submission on timeout failed.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  }, [submitted, isSubmitting, taskData]);
+
+  useEffect(() => {
+    if (
+      !loading &&
+      !submitted &&
+      taskData?.phase === 'debugging' &&
+      taskData?.round &&
+      !taskData.round.timer_paused_at &&
+      (taskData.round.server_remaining_seconds ?? 1) <= 0
+    ) {
+      handleAutoSubmitOnTimeout();
+    }
+  }, [
+    loading,
+    submitted,
+    taskData?.phase,
+    taskData?.round?.timer_paused_at,
+    taskData?.round?.server_remaining_seconds,
+    handleAutoSubmitOnTimeout,
+  ]);
+
   if (loading) return <Loading message="Entering anonymous debugging arena..." />;
   if (!taskData?.task) {
+    if (taskData?.phase === 'waiting_for_swaps') {
+      return (
+        <div className="p-8 text-center max-w-md mx-auto my-12 bg-[#121215] rounded-3xl border border-[#facc15]/30 shadow-2xl">
+          <div className="w-12 h-12 mx-auto mb-3 rounded-2xl bg-[#facc15]/15 border border-[#facc15]/30 flex items-center justify-center">
+            <Repeat2 className="w-6 h-6 text-[#facc15] animate-spin" />
+          </div>
+          <h2 className="text-base font-bold text-white">Swapping in Progress...</h2>
+          <p className="text-xs text-zinc-400 mt-1 mb-4">
+            Waiting for the organizer to publish anonymous code swaps. Your swapped code will appear here automatically.
+          </p>
+          <Link to="/student/dashboard" className="px-4 py-2 rounded-xl bg-[#18181c] text-white border border-[#27272e] text-xs font-semibold">
+            Return to Dashboard
+          </Link>
+        </div>
+      );
+    }
     return (
       <div className="p-8 text-center max-w-md mx-auto my-12 bg-[#121215] rounded-3xl border border-[#27272e]">
         <ShieldCheck className="w-10 h-10 text-zinc-500 mx-auto mb-3" />
         <h2 className="text-base font-bold text-white">No Debugging Task Available</h2>
         <p className="text-xs text-zinc-400 mt-1 mb-4">{taskData?.message || 'Round is not in Debugging stage.'}</p>
-        <Link to="/student/dashboard" className="px-4 py-2 rounded-xl bg-[#121215] text-white border border-[#27272e] text-xs font-semibold">
-          Return to Dashboard
-        </Link>
+        <div className="flex items-center justify-center gap-2">
+          {taskData?.phase === 'bug_introduction' && (
+            <Link to="/student/bug-intro" className="px-4 py-2 rounded-xl bg-[#facc15] text-black text-xs font-bold">
+              Go to Bug Intro
+            </Link>
+          )}
+          <Link to="/student/dashboard" className="px-4 py-2 rounded-xl bg-[#18181c] text-white border border-[#27272e] text-xs font-semibold">
+            Return to Dashboard
+          </Link>
+        </div>
       </div>
     );
   }
@@ -163,6 +310,7 @@ export default function DebugWorkspace() {
             initialSeconds={round?.server_remaining_seconds || 0}
             isPaused={Boolean(round?.timer_paused_at)}
             status={round?.status}
+            onExpire={handleAutoSubmitOnTimeout}
           />
 
           <button
@@ -185,7 +333,7 @@ export default function DebugWorkspace() {
           >
             {submitted ? (
               <>
-                <CheckCircle2 className="w-3.5 h-3.5" /> Final Fix Submitted
+                <CheckCircle2 className="w-3.5 h-3.5" /> {timedOutSubmitted ? 'Time out!! Submitted' : 'Final Fix Submitted'}
               </>
             ) : isSubmitting ? (
               'Evaluating Tests...'
@@ -197,6 +345,13 @@ export default function DebugWorkspace() {
           </button>
         </div>
       </div>
+
+      {timedOutSubmitted && (
+        <div className="p-4 rounded-xl bg-amber-500/15 border border-[#facc15]/40 text-[#fde047] text-xs font-bold flex items-center gap-2.5">
+          <CheckCircle2 className="w-4 h-4 text-[#facc15] shrink-0" />
+          <span>Time out!! Submitted — Timer stopped and your current debugging code was automatically submitted and evaluated.</span>
+        </div>
+      )}
 
       {errorMsg && (
         <div className="p-3.5 rounded-xl bg-rose-950/40 border border-rose-500/30 text-rose-400 text-xs flex items-center gap-2">
@@ -283,7 +438,16 @@ export default function DebugWorkspace() {
                 <div className="space-y-2">
                   {task.public_test_cases.map((tc, idx) => (
                     <div key={tc.id || idx} className="p-3 rounded-xl bg-[#0e0e11] border border-[#27272e] text-xs font-mono space-y-1">
-                      <span className="text-[10px] text-zinc-500 font-sans block font-bold">Sample #{idx + 1}</span>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] text-zinc-500 font-sans font-bold">Sample #{idx + 1}</span>
+                        <button
+                          type="button"
+                          onClick={() => setCustomInput(tc.input_data || '')}
+                          className="text-[10px] font-sans font-semibold text-[#facc15] hover:underline"
+                        >
+                          Use Input
+                        </button>
+                      </div>
                       <div className="text-zinc-400">
                         Input: <span className="text-white font-bold">{tc.input_data}</span>
                       </div>
@@ -301,12 +465,15 @@ export default function DebugWorkspace() {
         {/* Right Column: Code Editor & Execution Panel & Explanation (7 cols) */}
         <div className="lg:col-span-7 flex flex-col gap-4">
           <CodeEditor
+            key={task.swap_assignment_id || task.code_block_id}
             value={code}
             onChange={(val) => !submitted && setCode(val)}
             language={task.language}
             readOnly={submitted}
             height="380px"
             title="Debug Swapped Code Here"
+            onRun={handleRunCode}
+            isRunning={isRunning}
           />
 
           {/* Bug Explanation Input Box */}
@@ -330,6 +497,8 @@ export default function DebugWorkspace() {
             compileOutput={execResult?.compile_output}
             status={execResult?.status}
             executionTimeMs={execResult?.execution_time_ms}
+            engine={execResult?.engine}
+            runId={execResult?.run_id}
             customInput={customInput}
             onCustomInputChange={setCustomInput}
             isRunning={isRunning}

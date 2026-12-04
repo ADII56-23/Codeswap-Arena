@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { roundApi, assignmentApi, codeBlockApi } from '../../services/api';
-import { formatRoundTitle } from '../../utils/roundLabel';
+import { formatRoundTitle, pickCurrentRound } from '../../utils/roundLabel';
 import Loading from '../../components/Loading';
 import { GitBranch, Sparkles, CheckCircle2, Lock, AlertCircle, Code2, X, Search, Send } from 'lucide-react';
 
@@ -30,8 +30,9 @@ export default function ManualAssignments() {
         if (res.success && res.data?.rounds) {
           const list = res.data.rounds;
           setRounds(list);
-          if (list.length > 0) {
-            setSelectedRoundId(list[0].id);
+          const defaultRound = pickCurrentRound(list);
+          if (defaultRound) {
+            setSelectedRoundId(defaultRound.id);
           }
         }
       } catch (err) {
