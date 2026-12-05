@@ -134,6 +134,7 @@ async function insertParticipantWithUniqueCode({
   preferredLanguage = null,
   accessCodeHash = null,
   status = 'active',
+  studentId = null,
 }) {
   const existingRes = await db.query(
     `SELECT participant_code FROM participants WHERE event_id = $1`,
@@ -170,9 +171,9 @@ async function insertParticipantWithUniqueCode({
     const pId = uuidv4();
     try {
       await db.query(
-        `INSERT INTO participants (id, event_id, participant_code, display_name, email, preferred_language, access_code_hash, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [pId, eventId, pCode, displayName, email, preferredLanguage, accessCodeHash, status]
+        `INSERT INTO participants (id, event_id, student_id, participant_code, display_name, email, preferred_language, access_code_hash, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [pId, eventId, studentId, pCode, displayName, email, preferredLanguage, accessCodeHash, status]
       );
       return { id: pId, participant_code: pCode };
     } catch (err) {

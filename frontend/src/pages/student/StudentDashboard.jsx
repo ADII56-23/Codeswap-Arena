@@ -4,11 +4,9 @@ import { useAuth } from '../../context/AuthContext';
 import { studentApi } from '../../services/api';
 import Timer from '../../components/Timer';
 import Loading from '../../components/Loading';
-import ParticipantHistoryPanel from '../../components/ParticipantHistoryPanel';
 import { useContestTimerSync } from '../../hooks/useContestTimerSync';
 import { formatRoundTitle } from '../../utils/roundLabel';
 import {
-  Code2,
   Repeat2,
   Bug,
   Award,
@@ -18,16 +16,19 @@ import {
   CheckCircle2,
   Sparkles,
   Trophy,
-  History
+  KeyRound,
+  Terminal
 } from 'lucide-react';
 
 export default function StudentDashboard() {
-  const { user, updatePreferredLanguage } = useAuth();
+  const { user, updatePreferredLanguage, joinContestAsStudent, isStudent } = useAuth();
   const [taskData, setTaskData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [switchingLang, setSwitchingLang] = useState(false);
   const [langError, setLangError] = useState('');
-  const [activeTab, setActiveTab] = useState('arena'); // 'arena' | 'history'
+  const [quickCode, setQuickCode] = useState('');
+  const [quickJoining, setQuickJoining] = useState(false);
+  const [quickJoinError, setQuickJoinError] = useState('');
 
   const loadTask = async () => {
     try {
@@ -84,6 +85,26 @@ export default function StudentDashboard() {
     }
   };
 
+  const handleQuickJoin = async (e) => {
+    e.preventDefault();
+    if (!quickCode.trim() || !isStudent) return;
+    setQuickJoining(true);
+    setQuickJoinError('');
+    try {
+      await joinContestAsStudent({
+        code: quickCode.trim(),
+        preferred_language: user?.preferred_language || 'python',
+      });
+      setQuickCode('');
+      setLoading(true);
+      await loadTask();
+    } catch (err) {
+      setQuickJoinError(err.message || 'Could not join contest with that code/PIN.');
+    } finally {
+      setQuickJoining(false);
+    }
+  };
+
   if (loading) return <Loading message="Entering student arena..." />;
 
   const phase = taskData?.phase || 'idle';
@@ -102,7 +123,13 @@ export default function StudentDashboard() {
             Welcome back, {user?.name || user?.display_name}!
           </h1>
           <p className="text-xs text-slate-300 mt-1">
-            Contest: <span className="font-semibold text-white">{user?.event_name || 'CodeSwap Battle'}</span>
+            {user?.event_name ? (
+              <>
+                Contest: <span className="font-semibold text-white">{user.event_name}</span>
+              </>
+            ) : (
+              <span>Student Account{user?.institution ? ` • ${user.institution}` : ''}</span>
+            )}
             {(user?.preferred_language || taskData?.participantMeta?.preferred_language) && (
               <>
                 {' '}• Language:{' '}
@@ -115,54 +142,16 @@ export default function StudentDashboard() {
         </div>
 
         <div className="p-4 rounded-2xl bg-[#0a0a0b] border border-[#27272e] text-center font-mono shrink-0">
-          <span className="text-[10px] text-zinc-500 uppercase tracking-wider block">Your Participant ID</span>
-          <span className="text-xl font-extrabold text-[#fde047] block">{user?.participantCode || user?.participant_code}</span>
+          <span className="text-[10px] text-zinc-500 uppercase tracking-wider block">
+            {user?.participantCode || user?.participant_code ? 'Your Participant ID' : 'Contest Status'}
+          </span>
+          <span className="text-xl font-extrabold text-[#fde047] block">
+            {user?.participantCode || user?.participant_code || 'No Contest'}
+          </span>
         </div>
       </div>
 
-      {/* Dashboard Navigation Tabs (Under Welcome Banner) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#121215] p-2 rounded-2xl border border-[#27272e]">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setActiveTab('arena')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
-              activeTab === 'arena'
-                ? 'bg-[#facc15] text-black shadow-sm shadow-[#facc15]/20'
-                : 'text-zinc-400 hover:text-white hover:bg-[#18181c]'
-            }`}
-          >
-            <Code2 className="w-3.5 h-3.5" /> Active Stage
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('history')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
-              activeTab === 'history'
-                ? 'bg-[#facc15] text-black shadow-sm shadow-[#facc15]/20'
-                : 'text-zinc-400 hover:text-white hover:bg-[#18181c]'
-            }`}
-          >
-            <History className="w-3.5 h-3.5" /> Played History
-          </button>
-        </div>
-
-        <Link
-          to="/student/results"
-          className="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-300 hover:text-[#facc15] hover:bg-[#18181c] flex items-center gap-1.5 transition-colors"
-        >
-          <Trophy className="w-3.5 h-3.5 text-[#facc15]" /> Results &amp; Standings
-        </Link>
-      </div>
-
-      {activeTab === 'history' ? (
-        <ParticipantHistoryPanel
-          teamIdFallback={user?.participantCode || user?.participant_code || ''}
-          displayNameFallback={user?.name || user?.display_name || ''}
-        />
-      ) : (
-        <>
-          {/* Active Phase Card */}
+      {/* Active Phase Card */}
       <div className="bg-[#121215] rounded-3xl border border-[#27272e] p-6 sm:p-8 shadow-sm space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#1f1f24] pb-5">
           <div>
@@ -184,6 +173,54 @@ export default function StudentDashboard() {
         </div>
 
         {/* Phase Conditions */}
+        {phase === 'no_contest' && (
+          <div className="p-6 rounded-2xl bg-[#141418] border border-[#27272e] space-y-5">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 text-[#facc15] font-bold text-base">
+                <KeyRound className="w-5 h-5 text-[#facc15]" /> Ready to Compete
+              </div>
+              <p className="text-xs text-zinc-400 max-w-xl leading-relaxed">
+                {taskData?.message || 'Enter a Contest Code or PIN from your organizer to enter a live coding arena, browse open contests, or practice in the Code Playground.'}
+              </p>
+            </div>
+
+            {isStudent && (
+              <form onSubmit={handleQuickJoin} className="flex flex-col sm:flex-row gap-2.5 max-w-lg">
+                <input
+                  type="text"
+                  value={quickCode}
+                  onChange={(e) => setQuickCode(e.target.value.toUpperCase())}
+                  placeholder="Enter Contest Code / PIN (e.g. BUG2026)"
+                  className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#0a0a0b] border border-[#27272e] text-white font-mono uppercase text-xs focus:outline-none focus:border-[#facc15]"
+                />
+                <button
+                  type="submit"
+                  disabled={quickJoining || !quickCode.trim()}
+                  className="px-5 py-2.5 rounded-xl bg-[#facc15] hover:bg-[#fde047] disabled:opacity-50 text-black font-bold text-xs flex items-center justify-center gap-1.5 shrink-0"
+                >
+                  {quickJoining ? 'Joining...' : 'Join Contest'} <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </form>
+            )}
+            {quickJoinError && <p className="text-xs text-rose-400 font-semibold">{quickJoinError}</p>}
+
+            <div className="flex flex-wrap gap-2.5 pt-1">
+              <Link
+                to="/student/contests"
+                className="px-4 py-2 rounded-xl bg-[#18181c] hover:bg-[#222229] text-white border border-[#2d2d36] text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <Trophy className="w-3.5 h-3.5 text-[#facc15]" /> Browse Contests
+              </Link>
+              <Link
+                to="/student/playground"
+                className="px-4 py-2 rounded-xl bg-[#18181c] hover:bg-[#222229] text-white border border-[#2d2d36] text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <Terminal className="w-3.5 h-3.5 text-[#facc15]" /> Open Code Playground
+              </Link>
+            </div>
+          </div>
+        )}
+
         {(phase === 'preparation' || phase === 'unassigned') && (
           <div className="p-6 rounded-2xl bg-[#141418] border border-[#27272e] flex flex-col gap-4">
             <div className="space-y-1">
@@ -389,8 +426,6 @@ export default function StudentDashboard() {
           </div>
         )}
       </div>
-        </>
-      )}
     </div>
   );
 }

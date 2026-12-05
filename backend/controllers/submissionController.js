@@ -10,8 +10,19 @@ const { computeServerRemainingSeconds } = require('../utils/roundTimer');
 // GET /api/student/my-task (Fetches active assignment or anonymous swapped code)
 async function getMyTask(req, res) {
   try {
-    const participantId = req.user.id;
+    const participantId = req.user.participantId || req.user.id;
     const eventId = req.user.eventId;
+
+    if (!eventId || !participantId) {
+      return success(res, {
+        phase: 'no_contest',
+        participantMeta: {
+          display_name: req.user.name,
+          preferred_language: req.user.preferredLanguage || 'python',
+        },
+        message: 'You are not in an active contest yet. Join a contest using a Contest Code or PIN to enter the arena.'
+      });
+    }
 
     // 0. Check participant elimination status & contest language settings
     const pRes = await db.query(
@@ -259,7 +270,7 @@ const fetchAssignedBugIntroTask = async (roundId, participantId) => {
 // POST /api/submissions/modify (Submit Modified Buggy Code)
 async function submitModifiedCode(req, res) {
   try {
-    const participantId = req.user.id;
+    const participantId = req.user.participantId || req.user.id;
     const eventId = req.user.eventId;
     const { round_id, code_block_id, modified_code, auto_submitted = false } = req.body;
 
@@ -357,7 +368,7 @@ async function submitModifiedCode(req, res) {
 // POST /api/submissions/debug (Submit Debugging Solution)
 async function submitDebuggingSolution(req, res) {
   try {
-    const participantId = req.user.id;
+    const participantId = req.user.participantId || req.user.id;
     const eventId = req.user.eventId;
     const { swap_assignment_id, round_id, code_block_id, corrected_code, bug_explanation, language, auto_submitted = false } = req.body;
 
@@ -474,8 +485,12 @@ async function submitDebuggingSolution(req, res) {
 // GET /api/student/my-results
 async function getMyResults(req, res) {
   try {
-    const participantId = req.user.id;
+    const participantId = req.user.participantId || req.user.id;
     const eventId = req.user.eventId;
+
+    if (!eventId || !participantId) {
+      return success(res, { results: [] });
+    }
 
     const result = await db.query(
       `SELECT 
@@ -502,9 +517,13 @@ async function getMyResults(req, res) {
 // POST /api/student/change-language (Switch participant preferred language & load organizer's question for that language)
 async function changeParticipantLanguage(req, res) {
   try {
-    const participantId = req.user.id;
+    const participantId = req.user.participantId || req.user.id;
     const eventId = req.user.eventId;
     const targetLang = String(req.body?.language || '').trim().toLowerCase();
+
+    if (!eventId || !participantId) {
+      return error(res, 'Join a contest first before switching contest challenge language.', 400);
+    }
 
     if (!targetLang) {
       return error(res, 'Programming language is required.', 400);
@@ -720,21 +739,51 @@ async function saveGameHistorySnapshot({
   }
 }
 
-// GET /api/student/my-history (Fetch round score history saved under participant's assigned Team ID)
+// GET /api/student/my-history (Fetch round score history saved under participant's assigned Team ID or Student Account)
 async function getMyHistory(req, res) {
   try {
-    const participantId = req.user.id;
-    const eventId = req.user.eventId;
+    const participantId = req.user.participantId || req.user.id;
+    const eventId = req.user.eventId || null;
+    const studentId = req.user.studentId || null;
 
-    const pRes = await db.query(
-      `SELECT participant_code, display_name FROM participants WHERE id = $1`,
-      [participantId]
-    );
-    const participant = pRes.rows[0];
-    const teamId = participant?.participant_code || req.user.participantCode || '';
-    const displayName = participant?.display_name || req.user.name || '';
+    if (!eventId && !studentId) {
+      return success(res, { teamId: '', displayName: req.user.name || '', history: [] });
+    }
 
-    // 1. Saved durable round score history rows scoped to this Team ID
+    let participantIds = [];
+    let teamId = req.user.participantCode || '';
+    let displayName = req.user.name || '';
+
+    if (studentId) {
+      const allPartsRes = await db.query(
+        `SELECT id, participant_code, display_name FROM participants WHERE student_id = $1 ORDER BY joined_at DESC`,
+        [studentId]
+      );
+      participantIds = allPartsRes.rows.map((r) => r.id);
+      if (allPartsRes.rows[0]) {
+        teamId = teamId || allPartsRes.rows[0].participant_code;
+        displayName = displayName || allPartsRes.rows[0].display_name;
+      }
+    }
+
+    if (participantIds.length === 0 && eventId) {
+      const pRes = await db.query(
+        `SELECT id, participant_code, display_name FROM participants WHERE id = $1`,
+        [participantId]
+      );
+      const participant = pRes.rows[0];
+      if (participant) {
+        participantIds = [participant.id];
+        teamId = participant.participant_code || teamId;
+        displayName = participant.display_name || displayName;
+      }
+    }
+
+    if (participantIds.length === 0) {
+      return success(res, { teamId, displayName, history: [] });
+    }
+
+    // 1. Saved durable round score history rows scoped to this student / Team ID
     const savedRes = await db.query(
       `SELECT
         id, team_id, participant_id, display_name, event_id, event_name,
@@ -742,10 +791,10 @@ async function getMyHistory(req, res) {
         total_score, test_cases_passed, total_test_cases, is_fully_fixed,
         time_taken_seconds, stage_status, played_at, updated_at
        FROM participant_game_history
-       WHERE participant_id = $1
-          OR (UPPER(team_id) = UPPER($2) AND (event_id = $3 OR LOWER(COALESCE(display_name, '')) = LOWER($4)))
+       WHERE participant_id = ANY($1::uuid[])
+          OR (UPPER(team_id) = UPPER($2) AND ($3::uuid IS NOT NULL AND event_id = $3::uuid OR LOWER(COALESCE(display_name, '')) = LOWER($4)))
        ORDER BY played_at DESC`,
-      [participantId, teamId, eventId, displayName]
+      [participantIds, teamId, eventId, displayName]
     );
 
     const byRoundMap = new Map();
@@ -753,7 +802,7 @@ async function getMyHistory(req, res) {
       byRoundMap.set(row.round_id, row);
     }
 
-    // 2. Backfill / merge live round scores made prior to history table creation for this Team ID
+    // 2. Backfill / merge live round scores made prior to history table creation
     const liveRes = await db.query(
       `SELECT
         r.id as round_id,
@@ -761,6 +810,9 @@ async function getMyHistory(req, res) {
         r.round_name,
         e.id as event_id,
         e.name as event_name,
+        p.id as participant_id,
+        p.participant_code as team_id,
+        p.display_name,
         cb.title as challenge_title,
         cb.language,
         ds.id as debug_submission_id,
@@ -770,15 +822,16 @@ async function getMyHistory(req, res) {
         ev.total_test_cases,
         ev.is_fully_fixed,
         COALESCE(ds.submission_time, ms.submission_time) as played_at
-       FROM rounds r
-       JOIN events e ON r.event_id = e.id
-       LEFT JOIN modification_submissions ms ON ms.round_id = r.id AND ms.participant_id = $1
-       LEFT JOIN debug_submissions ds ON ds.round_id = r.id AND ds.recipient_participant_id = $1
-       LEFT JOIN evaluations ev ON ev.round_id = r.id AND ev.participant_id = $1
-       LEFT JOIN code_blocks cb ON cb.id = COALESCE(ms.code_block_id, (SELECT ca.code_block_id FROM code_assignments ca WHERE ca.round_id = r.id AND ca.participant_id = $1 LIMIT 1))
-       WHERE r.event_id = $2 AND (ms.id IS NOT NULL OR ds.id IS NOT NULL OR ev.id IS NOT NULL)
+       FROM participants p
+       JOIN events e ON p.event_id = e.id
+       JOIN rounds r ON r.event_id = e.id
+       LEFT JOIN modification_submissions ms ON ms.round_id = r.id AND ms.participant_id = p.id
+       LEFT JOIN debug_submissions ds ON ds.round_id = r.id AND ds.recipient_participant_id = p.id
+       LEFT JOIN evaluations ev ON ev.round_id = r.id AND ev.participant_id = p.id
+       LEFT JOIN code_blocks cb ON cb.id = COALESCE(ms.code_block_id, (SELECT ca.code_block_id FROM code_assignments ca WHERE ca.round_id = r.id AND ca.participant_id = p.id LIMIT 1))
+       WHERE p.id = ANY($1::uuid[]) AND (ms.id IS NOT NULL OR ds.id IS NOT NULL OR ev.id IS NOT NULL)
        ORDER BY r.round_number DESC`,
-      [participantId, eventId]
+      [participantIds]
     );
 
     for (const row of liveRes.rows) {
@@ -790,10 +843,7 @@ async function getMyHistory(req, res) {
           : 'bug_introduced';
         const { debug_submission_id, ...scoreFields } = row;
         byRoundMap.set(row.round_id, {
-          id: `${teamId}-${row.round_id}`,
-          team_id: teamId,
-          participant_id: participantId,
-          display_name: displayName,
+          id: `${row.team_id || teamId}-${row.round_id}`,
           ...scoreFields,
           stage_status: stageStatus,
         });

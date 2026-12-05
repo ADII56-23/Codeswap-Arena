@@ -6,30 +6,69 @@ let pool = null;
 let pgliteInstance = null;
 let isPGlite = false;
 
+function isTransientConnectionError(err) {
+  const code = String(err?.code || '').toUpperCase();
+  const msg = String(err?.message || '').toLowerCase();
+  return (
+    code === 'ECONNRESET' ||
+    code === 'ETIMEDOUT' ||
+    code === 'EPIPE' ||
+    code === '57P01' ||
+    code === '57P02' ||
+    code === '57P03' ||
+    code === '08003' ||
+    code === '08006' ||
+    msg.includes('connection terminated') ||
+    msg.includes('connection timeout') ||
+    msg.includes('timeout expired') ||
+    msg.includes('econnreset') ||
+    msg.includes('etimedout') ||
+    msg.includes('epipe') ||
+    msg.includes('connection error') ||
+    msg.includes('terminating connection due to administrator command')
+  );
+}
+
 // Initialize Database Connection
 async function initDb() {
   const connectionString = process.env.DATABASE_URL;
 
   if (connectionString && connectionString.startsWith('postgres')) {
     console.log('[Database] Connecting to PostgreSQL via pg.Pool (Neon / Remote DB)...');
-    pool = new Pool({
-      connectionString,
-      ssl: process.env.NODE_ENV === 'production' || connectionString.includes('neon.tech') 
-        ? { rejectUnauthorized: false } 
-        : false,
-      max: 20,
-      idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 10000,
-    });
+    const useSsl = process.env.NODE_ENV === 'production' || connectionString.includes('neon.tech');
+    const maxAttempts = 3;
 
-    pool.on('error', (err) => {
-      console.error('[Database Pool Error]:', err.message);
-    });
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const nextPool = new Pool({
+        connectionString,
+        ssl: useSsl ? { rejectUnauthorized: false } : false,
+        max: 10,
+        idleTimeoutMillis: 10000,
+        connectionTimeoutMillis: 30000,
+        keepAlive: true,
+        keepAliveInitialDelayMillis: 5000,
+      });
 
-    // Test connection
-    const client = await pool.connect();
-    client.release();
-    console.log('[Database] PostgreSQL connected successfully.');
+      nextPool.on('error', (err) => {
+        console.warn('[Database Pool Warning]:', err.message);
+      });
+
+      try {
+        const client = await nextPool.connect();
+        client.release();
+        pool = nextPool;
+        console.log('[Database] PostgreSQL connected successfully.');
+        break;
+      } catch (err) {
+        try { await nextPool.end(); } catch (_) {}
+        if (attempt < maxAttempts && isTransientConnectionError(err)) {
+          console.warn(`[Database] Connection attempt ${attempt}/${maxAttempts} failed (${err.message}). Retrying Neon wake-up...`);
+          await new Promise((r) => setTimeout(r, attempt * 1500));
+          continue;
+        }
+        throw err;
+      }
+    }
   } else {
     console.log('[Database] DATABASE_URL not set or local. Initializing embedded PostgreSQL engine (PGlite)...');
     const { PGlite } = require('@electric-sql/pglite');
@@ -46,6 +85,21 @@ async function initDb() {
   // Ensure forward-compatible columns & tables exist on pre-existing databases
   try {
     await exec(`ALTER TABLE code_blocks ADD COLUMN IF NOT EXISTS problem_group_id UUID;`);
+    await exec(`
+      CREATE TABLE IF NOT EXISTS students (
+        id UUID PRIMARY KEY,
+        full_name VARCHAR(255) NOT NULL,
+        email VARCHAR(255) UNIQUE NOT NULL,
+        password_hash VARCHAR(255) NOT NULL,
+        institution VARCHAR(255),
+        preferred_language VARCHAR(50) DEFAULT 'python',
+        bio TEXT,
+        is_active BOOLEAN DEFAULT TRUE,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+      ALTER TABLE participants ADD COLUMN IF NOT EXISTS student_id UUID REFERENCES students(id) ON DELETE SET NULL;
+    `);
     await exec(`
       CREATE TABLE IF NOT EXISTS participant_game_history (
         id UUID PRIMARY KEY,
@@ -110,8 +164,18 @@ async function query(text, params = []) {
         fields: res.fields || []
       };
     } else {
-      const res = await pool.query(text, params);
-      return res;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          return await pool.query(text, params);
+        } catch (err) {
+          if (attempt < 3 && isTransientConnectionError(err)) {
+            console.warn(`[Database] Transient connection drop (attempt ${attempt}/3), retrying query:`, err.message);
+            await new Promise((r) => setTimeout(r, attempt * 250));
+            continue;
+          }
+          throw err;
+        }
+      }
     }
   } catch (err) {
     console.error('[Database Query Error]:', err.message, '\nQuery:', text.slice(0, 150), '\nParams:', params);
@@ -158,8 +222,17 @@ async function getClient() {
     };
   } else {
     const client = await pool.connect();
+    const handleClientError = (err) => {
+      console.warn('[Database Client Error]:', err.message);
+    };
+    client.on('error', handleClientError);
     await client.query('BEGIN');
     let inTransaction = true;
+
+    const safeRelease = () => {
+      client.off('error', handleClientError);
+      client.release();
+    };
 
     return {
       query: (text, params) => client.query(text, params),
@@ -168,17 +241,17 @@ async function getClient() {
           client.query('ROLLBACK').catch(() => {});
           inTransaction = false;
         }
-        client.release();
+        safeRelease();
       },
       commit: async () => {
         await client.query('COMMIT');
         inTransaction = false;
-        client.release();
+        safeRelease();
       },
       rollback: async () => {
         await client.query('ROLLBACK');
         inTransaction = false;
-        client.release();
+        safeRelease();
       }
     };
   }

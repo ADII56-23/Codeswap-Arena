@@ -59,6 +59,59 @@ export function AuthProvider({ children }) {
     throw new Error(res.message || 'Registration failed');
   };
 
+  const registerStudent = async (data) => {
+    const res = await authApi.registerStudent(data);
+    if (res.success && res.data?.token) {
+      localStorage.setItem('codeswap_token', res.data.token);
+      setUser(res.data.user);
+      reconnectSocket();
+      return res.data.user;
+    }
+    throw new Error(res.message || 'Student registration failed');
+  };
+
+  const loginStudent = async (credentials) => {
+    const res = await authApi.loginStudent(credentials);
+    if (res.success && res.data?.token) {
+      localStorage.setItem('codeswap_token', res.data.token);
+      setUser(res.data.user);
+      reconnectSocket();
+      return res.data.user;
+    }
+    throw new Error(res.message || 'Student login failed');
+  };
+
+  const joinContestAsStudent = async (payload) => {
+    const res = await authApi.joinContestAsStudent(payload);
+    if (res.success && res.data?.token) {
+      localStorage.setItem('codeswap_token', res.data.token);
+      setUser(res.data.user);
+      reconnectSocket();
+      return res.data.user;
+    }
+    throw new Error(res.message || 'Failed to join contest');
+  };
+
+  const switchStudentContest = async (eventId) => {
+    const res = await authApi.switchStudentContest({ event_id: eventId });
+    if (res.success && res.data?.token) {
+      localStorage.setItem('codeswap_token', res.data.token);
+      setUser(res.data.user);
+      reconnectSocket();
+      return res.data.user;
+    }
+    throw new Error(res.message || 'Failed to switch contest');
+  };
+
+  const updateStudentProfile = async (payload) => {
+    const res = await authApi.updateStudentProfile(payload);
+    if (res.success && res.data?.user) {
+      setUser(res.data.user);
+      return res.data.user;
+    }
+    throw new Error(res.message || 'Failed to update profile');
+  };
+
   const loginParticipant = async (credentials) => {
     const res = await authApi.loginParticipant(credentials);
     if (res.success && res.data?.token) {
@@ -112,10 +165,16 @@ export function AuthProvider({ children }) {
         loading,
         isAuthenticated: !!user,
         isOrganizer: user?.role === 'organizer',
-        isParticipant: user?.role === 'participant',
+        isStudent: user?.role === 'student',
+        isParticipant: user?.role === 'participant' || user?.role === 'student',
         isAdmin: user?.role === 'admin',
         loginOrganizer,
         registerOrganizer,
+        registerStudent,
+        loginStudent,
+        joinContestAsStudent,
+        switchStudentContest,
+        updateStudentProfile,
         loginParticipant,
         directEnterParticipant,
         loginAdmin,

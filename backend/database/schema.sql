@@ -21,6 +21,19 @@ CREATE TABLE IF NOT EXISTS organizers (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS students (
+    id UUID PRIMARY KEY,
+    full_name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    institution VARCHAR(255),
+    preferred_language VARCHAR(50) DEFAULT 'python',
+    bio TEXT,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS events (
     id UUID PRIMARY KEY,
     organizer_id UUID NOT NULL REFERENCES organizers(id) ON DELETE RESTRICT,
@@ -60,6 +73,7 @@ CREATE TABLE IF NOT EXISTS organizer_members (
 CREATE TABLE IF NOT EXISTS participants (
     id UUID PRIMARY KEY,
     event_id UUID NOT NULL REFERENCES events(id) ON DELETE RESTRICT,
+    student_id UUID REFERENCES students(id) ON DELETE SET NULL,
     participant_code VARCHAR(50) NOT NULL,
     display_name VARCHAR(100) NOT NULL,
     email VARCHAR(255),

@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Editor from '@monaco-editor/react';
 import { Copy, Check, RotateCcw, Code, ZoomIn, ZoomOut, Play } from 'lucide-react';
+import { SUPPORTED_LANGUAGES } from '../utils/languages';
 
 const LANGUAGE_MAP = {
   python: 'python',
@@ -14,6 +15,9 @@ export default function CodeEditor({
   value = '',
   onChange,
   language = 'python',
+  onLanguageChange,
+  languageOptions = SUPPORTED_LANGUAGES,
+  languageDisabled = false,
   readOnly = false,
   height = '500px',
   onReset,
@@ -61,9 +65,25 @@ export default function CodeEditor({
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <Code className="w-4 h-4 text-[#facc15] shrink-0" />
           <span className="text-xs sm:text-sm font-semibold text-zinc-100 truncate">{title}</span>
-          <span className="text-[11px] sm:text-xs uppercase font-mono px-2 py-0.5 rounded-full bg-[#18181c] text-[#facc15] border border-[#27272e] shrink-0">
-            {language}
-          </span>
+          {onLanguageChange ? (
+            <select
+              aria-label="Programming Language"
+              value={String(language || 'python').toLowerCase()}
+              disabled={languageDisabled}
+              onChange={(e) => onLanguageChange(e.target.value)}
+              className="text-[11px] sm:text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-[#18181c] text-[#facc15] border border-[#27272e] focus:outline-none focus:border-[#facc15] disabled:opacity-50 cursor-pointer shrink-0"
+            >
+              {languageOptions.map((opt) => (
+                <option key={opt.id} value={opt.id} disabled={Boolean(opt.disabled)}>
+                  {opt.label}{opt.suffix || ''}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="text-[11px] sm:text-xs uppercase font-mono px-2 py-0.5 rounded-full bg-[#18181c] text-[#facc15] border border-[#27272e] shrink-0">
+              {language}
+            </span>
+          )}
           {readOnly && (
             <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-slate-800 text-amber-400 border border-slate-700 shrink-0">
               Read Only

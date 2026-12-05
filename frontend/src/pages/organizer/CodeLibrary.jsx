@@ -745,6 +745,7 @@ export default function CodeLibrary() {
                   value={formData.original_code}
                   onChange={handleCodeChange}
                   language={formData.language}
+                  onLanguageChange={!editingBlock ? handleLanguageSwitch : undefined}
                   height="260px"
                   title="Original Solution"
                   onRun={handleRunLibraryCode}

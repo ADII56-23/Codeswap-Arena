@@ -21,8 +21,8 @@ function checkContestAccess(requiredPermission = 'view_contest') {
         return next();
       }
 
-      // Participants: check if this participant belongs to this specific contest
-      if (req.user && req.user.role === 'participant') {
+      // Participants / Students: check if enrolled in this specific contest
+      if (req.user && (req.user.role === 'participant' || req.user.role === 'student')) {
         if (req.user.eventId !== eventId) {
           return res.status(403).json({ success: false, message: 'You are not enrolled in this contest.' });
         }

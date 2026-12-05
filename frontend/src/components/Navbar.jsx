@@ -17,13 +17,14 @@ export default function Navbar() {
 
   const getDashboardLink = () => {
     if (user?.role === 'organizer') return '/organizer/dashboard';
-    if (user?.role === 'participant') return '/student/dashboard';
+    if (user?.role === 'participant' || user?.role === 'student') return '/student/dashboard';
     if (user?.role === 'admin') return '/admin/dashboard';
     return '/';
   };
 
   const displayName = user?.name || user?.full_name || user?.display_name || user?.username || user?.email || 'User';
   const isOrganizerContext = user?.role === 'organizer' || location.pathname.startsWith('/organizer');
+  const isStudentUser = user?.role === 'participant' || user?.role === 'student';
 
   return (
     <nav className="bg-[#0a0a0b]/95 backdrop-blur-md border-b border-[#1f1f24] text-zinc-100 sticky top-0 z-50">
@@ -109,15 +110,41 @@ export default function Navbar() {
                       Dashboard
                     </Link>
 
-                    {user?.role === 'participant' && (
-                      <Link
-                        to="/student/history"
-                        onClick={() => setDropdownOpen(false)}
-                        className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-[#18181c] transition-colors"
-                      >
-                        <History className="w-4 h-4 text-[#facc15]" />
-                        Played History
-                      </Link>
+                    {isStudentUser && (
+                      <>
+                        <Link
+                          to="/student/contests"
+                          onClick={() => setDropdownOpen(false)}
+                          className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-[#18181c] transition-colors"
+                        >
+                          <KeyRound className="w-4 h-4 text-[#facc15]" />
+                          Join &amp; My Contests
+                        </Link>
+                        <Link
+                          to="/student/playground"
+                          onClick={() => setDropdownOpen(false)}
+                          className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-[#18181c] transition-colors"
+                        >
+                          <Code2 className="w-4 h-4 text-[#facc15]" />
+                          Code Playground
+                        </Link>
+                        <Link
+                          to="/student/history"
+                          onClick={() => setDropdownOpen(false)}
+                          className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-[#18181c] transition-colors"
+                        >
+                          <History className="w-4 h-4 text-[#facc15]" />
+                          Played History
+                        </Link>
+                        <Link
+                          to="/student/profile"
+                          onClick={() => setDropdownOpen(false)}
+                          className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-[#18181c] transition-colors"
+                        >
+                          <User className="w-4 h-4 text-zinc-400" />
+                          Student Profile
+                        </Link>
+                      </>
                     )}
 
                     {user?.role === 'organizer' && (
@@ -163,7 +190,7 @@ export default function Navbar() {
                   to="/student/login"
                   className="px-3.5 py-1.5 rounded-full text-sm font-medium text-zinc-200 hover:text-white bg-[#141418] border border-[#27272e] hover:border-[#facc15]/40 transition-colors"
                 >
-                  Student Entry
+                  Student Login
                 </Link>
                 <Link
                   to="/login"
@@ -215,8 +242,22 @@ export default function Navbar() {
               >
                 My Dashboard
               </Link>
-              {user?.role === 'participant' && (
+              {isStudentUser && (
                 <>
+                  <Link
+                    to="/student/contests"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="block px-3 py-2 rounded-lg text-base font-medium text-zinc-300 hover:bg-[#18181c]"
+                  >
+                    Join &amp; My Contests
+                  </Link>
+                  <Link
+                    to="/student/playground"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="block px-3 py-2 rounded-lg text-base font-medium text-zinc-300 hover:bg-[#18181c]"
+                  >
+                    Code Playground
+                  </Link>
                   <Link
                     to="/student/history"
                     onClick={() => setMobileMenuOpen(false)}
@@ -230,6 +271,13 @@ export default function Navbar() {
                     className="block px-3 py-2 rounded-lg text-base font-medium text-zinc-300 hover:bg-[#18181c]"
                   >
                     Results &amp; Standings
+                  </Link>
+                  <Link
+                    to="/student/profile"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="block px-3 py-2 rounded-lg text-base font-medium text-zinc-300 hover:bg-[#18181c]"
+                  >
+                    Student Profile
                   </Link>
                 </>
               )}
@@ -259,7 +307,7 @@ export default function Navbar() {
                 onClick={() => setMobileMenuOpen(false)}
                 className="block text-center py-2 rounded-full bg-[#141418] border border-[#27272e] text-zinc-200 text-sm font-medium"
               >
-                Student Entry
+                Student Login (Sign In / Sign Up)
               </Link>
               <Link
                 to="/login"

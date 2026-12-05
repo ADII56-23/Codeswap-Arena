@@ -51,7 +51,7 @@ async function getCodeBlockById(req, res) {
 
     // Fetch test cases
     // Security check: if participant, NEVER return hidden test cases
-    const isParticipant = req.user.role === 'participant';
+    const isParticipant = req.user.role === 'participant' || req.user.role === 'student';
     let testRes;
 
     if (isParticipant) {

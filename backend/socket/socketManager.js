@@ -42,8 +42,8 @@ function initSocket(server) {
     socket.on('join_contest', ({ eventId }) => {
       if (!eventId) return;
 
-      // If user is a participant, ensure they belong to this event
-      if (socket.user && socket.user.role === 'participant') {
+      // If user is a participant/student, ensure they belong to this event
+      if (socket.user && (socket.user.role === 'participant' || socket.user.role === 'student')) {
         if (socket.user.eventId !== eventId) {
           socket.emit('error', { message: 'Unauthorized room access.' });
           return;

@@ -35,6 +35,9 @@ import ProfileSettings from './pages/organizer/ProfileSettings';
 
 // Student Pages
 import StudentDashboard from './pages/student/StudentDashboard';
+import StudentContests from './pages/student/StudentContests';
+import StudentPlayground from './pages/student/StudentPlayground';
+import StudentProfile from './pages/student/StudentProfile';
 import BugIntroWorkspace from './pages/student/BugIntroWorkspace';
 import DebugWorkspace from './pages/student/DebugWorkspace';
 import StudentResults from './pages/student/StudentResults';
@@ -90,21 +93,14 @@ export default function App() {
         <Route path="/login" element={<OrganizerLogin />} />
         <Route path="/register" element={<OrganizerRegister />} />
         <Route path="/student/login" element={<StudentLogin />} />
+        <Route path="/student/register" element={<StudentLogin defaultMode="signup" />} />
         <Route path="/admin/login" element={<AdminLogin />} />
 
-        {/* Student Distraction-free Workspaces */}
-        <Route
-          path="/student/dashboard"
-          element={
-            <ProtectedRoute allowedRoles={['participant']}>
-              <StudentDashboard />
-            </ProtectedRoute>
-          }
-        />
+        {/* Student Distraction-free Coding Workspaces (Full-Width IDE) */}
         <Route
           path="/student/bug-intro"
           element={
-            <ProtectedRoute allowedRoles={['participant']}>
+            <ProtectedRoute allowedRoles={['participant', 'student']}>
               <BugIntroWorkspace />
             </ProtectedRoute>
           }
@@ -112,27 +108,27 @@ export default function App() {
         <Route
           path="/student/debug"
           element={
-            <ProtectedRoute allowedRoles={['participant']}>
+            <ProtectedRoute allowedRoles={['participant', 'student']}>
               <DebugWorkspace />
             </ProtectedRoute>
           }
         />
-        <Route
-          path="/student/results"
-          element={
-            <ProtectedRoute allowedRoles={['participant']}>
-              <StudentResults />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/student/history"
-          element={
-            <ProtectedRoute allowedRoles={['participant']}>
-              <StudentHistory />
-            </ProtectedRoute>
-          }
-        />
+      </Route>
+
+      {/* Student Portal Pages (with Student Sidebar) */}
+      <Route
+        element={
+          <ProtectedRoute allowedRoles={['participant', 'student']}>
+            <PortalLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route path="/student/dashboard" element={<StudentDashboard />} />
+        <Route path="/student/contests" element={<StudentContests />} />
+        <Route path="/student/playground" element={<StudentPlayground />} />
+        <Route path="/student/results" element={<StudentResults />} />
+        <Route path="/student/history" element={<StudentHistory />} />
+        <Route path="/student/profile" element={<StudentProfile />} />
       </Route>
 
       {/* Organizer Portal Pages (with Sidebar) */}

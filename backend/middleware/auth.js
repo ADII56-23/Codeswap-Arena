@@ -32,12 +32,14 @@ function requireRole(roles) {
 
 const requireAdmin = requireRole(['admin']);
 const requireOrganizer = requireRole(['organizer', 'admin']);
-const requireParticipant = requireRole(['participant']);
+const requireParticipant = requireRole(['participant', 'student']);
+const requireStudent = requireRole(['student']);
 
 module.exports = {
   authenticate,
   requireRole,
   requireAdmin,
   requireOrganizer,
-  requireParticipant
+  requireParticipant,
+  requireStudent
 };

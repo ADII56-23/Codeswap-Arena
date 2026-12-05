@@ -16,7 +16,7 @@ export default function ProtectedRoute({ children, allowedRoles = [] }) {
     if (allowedRoles.includes('admin')) {
       return <Navigate to="/admin/login" state={{ from: location }} replace />;
     }
-    if (allowedRoles.includes('participant')) {
+    if (allowedRoles.includes('participant') || allowedRoles.includes('student')) {
       return <Navigate to="/student/login" state={{ from: location }} replace />;
     }
     return <Navigate to="/login" state={{ from: location }} replace />;
@@ -25,7 +25,7 @@ export default function ProtectedRoute({ children, allowedRoles = [] }) {
   if (allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {
     // Role not authorized
     if (user.role === 'organizer') return <Navigate to="/organizer/dashboard" replace />;
-    if (user.role === 'participant') return <Navigate to="/student/dashboard" replace />;
+    if (user.role === 'participant' || user.role === 'student') return <Navigate to="/student/dashboard" replace />;
     if (user.role === 'admin') return <Navigate to="/admin/dashboard" replace />;
     return <Navigate to="/" replace />;
   }

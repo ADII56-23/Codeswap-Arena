@@ -5,6 +5,12 @@ const { authenticate } = require('../middleware/auth');
 
 router.post('/organizer/register', authController.registerOrganizer);
 router.post('/organizer/login', authController.loginOrganizer);
+router.post('/student/register', authController.registerStudent);
+router.post('/student/login', authController.loginStudent);
+router.post('/student/join-contest', authenticate, authController.joinContestAsStudent);
+router.post('/student/switch-contest', authenticate, authController.switchStudentContest);
+router.get('/student/contests', authenticate, authController.getStudentContests);
+router.patch('/student/profile', authenticate, authController.updateStudentProfile);
 router.post('/participant/login', authController.loginParticipant);
 router.post('/participant/direct-enter', authController.directEnterParticipant);
 router.post('/admin/login', authController.loginAdmin);

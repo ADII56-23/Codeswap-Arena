@@ -11,6 +11,388 @@ function generateToken(payload) {
   return jwt.sign(payload, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
 }
 
+function buildStudentPayload(student, activeParticipant = null) {
+  const activeEventId = activeParticipant?.event_id || null;
+  const activeParticipantId = activeParticipant?.id || null;
+  const effectivePreferredLang = activeParticipant?.preferred_language || student.preferred_language || 'python';
+
+  return {
+    tokenPayload: {
+      id: activeParticipantId || student.id,
+      studentId: student.id,
+      participantId: activeParticipantId,
+      eventId: activeEventId,
+      participantCode: activeParticipant?.participant_code || null,
+      email: student.email,
+      name: activeParticipant?.display_name || student.full_name,
+      preferredLanguage: effectivePreferredLang,
+      role: 'student',
+    },
+    user: {
+      id: activeParticipantId || student.id,
+      studentId: student.id,
+      participantId: activeParticipantId,
+      eventId: activeEventId,
+      event_id: activeEventId,
+      event_name: activeParticipant?.event_name || null,
+      event_status: activeParticipant?.event_status || null,
+      participantCode: activeParticipant?.participant_code || null,
+      participant_code: activeParticipant?.participant_code || null,
+      full_name: student.full_name,
+      display_name: activeParticipant?.display_name || student.full_name,
+      name: activeParticipant?.display_name || student.full_name,
+      email: student.email,
+      institution: student.institution || '',
+      bio: student.bio || '',
+      preferred_language: effectivePreferredLang,
+      preferredLanguage: effectivePreferredLang,
+      is_eliminated: Boolean(activeParticipant?.is_eliminated),
+      eliminated_round: activeParticipant?.eliminated_round || null,
+      role: 'student',
+    },
+  };
+}
+
+async function fetchLatestStudentParticipant(studentId, specificEventId = null) {
+  if (!studentId) return null;
+  const query = specificEventId
+    ? `SELECT p.*, e.name as event_name, e.status as event_status
+       FROM participants p
+       JOIN events e ON p.event_id = e.id
+       WHERE p.student_id = $1 AND p.event_id = $2 AND e.is_deleted = FALSE
+       ORDER BY p.joined_at DESC LIMIT 1`
+    : `SELECT p.*, e.name as event_name, e.status as event_status
+       FROM participants p
+       JOIN events e ON p.event_id = e.id
+       WHERE p.student_id = $1 AND e.is_deleted = FALSE AND p.status = 'active'
+       ORDER BY CASE WHEN e.status = 'live' THEN 0 WHEN e.status = 'upcoming' THEN 1 ELSE 2 END, p.joined_at DESC
+       LIMIT 1`;
+  const params = specificEventId ? [studentId, specificEventId] : [studentId];
+  const res = await db.query(query, params);
+  return res.rows[0] || null;
+}
+
+// Student Registration
+async function registerStudent(req, res) {
+  try {
+    const { full_name, email, password, confirm_password, institution, preferred_language } = req.body;
+
+    if (!full_name || !email || !password) {
+      return error(res, 'Full name, email, and password are required.', 400);
+    }
+
+    if (confirm_password !== undefined && password !== confirm_password) {
+      return error(res, 'Passwords do not match.', 400);
+    }
+
+    if (password.length < 6) {
+      return error(res, 'Password must be at least 6 characters long.', 400);
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    const existing = await db.query('SELECT id FROM students WHERE email = $1', [cleanEmail]);
+    if (existing.rows.length > 0) {
+      return error(res, 'A student account with this email already exists.', 409);
+    }
+
+    const allowedLangs = ['python', 'javascript', 'cpp', 'java', 'c'];
+    const cleanLang = allowedLangs.includes(String(preferred_language || '').toLowerCase())
+      ? String(preferred_language).toLowerCase()
+      : 'python';
+
+    const studentId = uuidv4();
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    const result = await db.query(
+      `INSERT INTO students (id, full_name, email, password_hash, institution, preferred_language)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, full_name, email, institution, preferred_language, bio, is_active, created_at`,
+      [studentId, full_name.trim(), cleanEmail, passwordHash, institution?.trim() || null, cleanLang]
+    );
+
+    const student = result.rows[0];
+    const { tokenPayload, user } = buildStudentPayload(student, null);
+    const token = generateToken(tokenPayload);
+
+    await logAudit({
+      actorId: student.id,
+      actorRole: 'student',
+      action: 'STUDENT_REGISTERED',
+      details: { email: student.email }
+    });
+
+    return success(res, { token, user }, 'Student account created successfully.', 201);
+  } catch (err) {
+    console.error('[Student Register Error]:', err);
+    return error(res, 'Student registration failed.', 500, err.message);
+  }
+}
+
+// Student Login
+async function loginStudent(req, res) {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return error(res, 'Email and password are required.', 400);
+    }
+
+    const result = await db.query(
+      `SELECT * FROM students WHERE email = $1`,
+      [email.toLowerCase().trim()]
+    );
+
+    if (result.rows.length === 0) {
+      return error(res, 'Invalid email or password.', 401);
+    }
+
+    const student = result.rows[0];
+    if (!student.is_active) {
+      return error(res, 'Your student account is currently inactive.', 403);
+    }
+
+    const isMatch = await bcrypt.compare(password, student.password_hash);
+    if (!isMatch) {
+      return error(res, 'Invalid email or password.', 401);
+    }
+
+    const activeParticipant = await fetchLatestStudentParticipant(student.id);
+    const { tokenPayload, user } = buildStudentPayload(student, activeParticipant);
+    const token = generateToken(tokenPayload);
+
+    await logAudit({
+      eventId: activeParticipant?.event_id || null,
+      actorId: student.id,
+      actorRole: 'student',
+      action: 'STUDENT_LOGIN',
+      details: { email: student.email }
+    });
+
+    return success(res, { token, user }, 'Student login successful.');
+  } catch (err) {
+    console.error('[Student Login Error]:', err);
+    return error(res, 'Student login failed.', 500, err.message);
+  }
+}
+
+// Signed-in Student Joins or Enters a Contest by Code / PIN or Event ID
+async function joinContestAsStudent(req, res) {
+  try {
+    const studentId = req.user.studentId || (req.user.role === 'student' ? req.user.id : null);
+    if (!studentId) {
+      return error(res, 'Please sign in with a Student Account first.', 403);
+    }
+
+    const studentRes = await db.query(`SELECT * FROM students WHERE id = $1`, [studentId]);
+    if (studentRes.rows.length === 0) return error(res, 'Student account not found.', 404);
+    const student = studentRes.rows[0];
+
+    const { code, event_id, display_name, preferred_language } = req.body;
+    let event = null;
+    if (code && String(code).trim()) {
+      event = await findEventByCode(code);
+      if (!event) return error(res, 'No contest found matching that Contest Code or PIN.', 404);
+    } else if (event_id) {
+      const evRes = await db.query(
+        `SELECT * FROM events WHERE id = $1 AND is_deleted = FALSE AND visibility = 'public'`,
+        [event_id]
+      );
+      if (evRes.rows.length === 0) return error(res, 'Public contest not found.', 404);
+      event = evRes.rows[0];
+    } else {
+      return error(res, 'Contest Code / PIN or Contest ID is required.', 400);
+    }
+
+    if (event.status === 'archived' || event.status === 'completed') {
+      return error(res, `This contest has already ${event.status}.`, 400);
+    }
+
+    const allowedLangs = Array.isArray(event.allowed_languages) && event.allowed_languages.length > 0
+      ? event.allowed_languages
+      : ['python'];
+    const requestedLang = String(preferred_language || student.preferred_language || allowedLangs[0]).toLowerCase();
+    const chosenLang = allowedLangs.includes(requestedLang) ? requestedLang : allowedLangs[0];
+    const cleanName = String(display_name || student.full_name).trim();
+
+    let participant = await fetchLatestStudentParticipant(student.id, event.id);
+    let isNew = false;
+
+    if (!participant) {
+      // Check if an unlinked participant with same display_name exists in this contest
+      const byNameRes = await db.query(
+        `SELECT p.*, e.name as event_name, e.status as event_status
+         FROM participants p
+         JOIN events e ON p.event_id = e.id
+         WHERE p.event_id = $1 AND p.student_id IS NULL AND LOWER(p.display_name) = LOWER($2)
+         LIMIT 1`,
+        [event.id, cleanName]
+      );
+
+      if (byNameRes.rows.length > 0) {
+        participant = byNameRes.rows[0];
+        await db.query(`UPDATE participants SET student_id = $1, email = COALESCE(email, $2) WHERE id = $3`, [student.id, student.email, participant.id]);
+      } else {
+        const countRes = await db.query(`SELECT COUNT(*) FROM participants WHERE event_id = $1`, [event.id]);
+        if (parseInt(countRes.rows[0].count, 10) >= event.max_participants) {
+          return error(res, 'This contest has reached maximum participant capacity.', 400);
+        }
+
+        const { id: pId } = await insertParticipantWithUniqueCode({
+          eventId: event.id,
+          prefix: 'TEAM',
+          displayName: cleanName,
+          email: student.email,
+          preferredLanguage: chosenLang,
+          accessCodeHash: null,
+          status: 'active',
+          studentId: student.id,
+        });
+        isNew = true;
+        participant = await fetchLatestStudentParticipant(student.id, event.id);
+        if (!participant) {
+          const pFallback = await db.query(`SELECT p.*, e.name as event_name, e.status as event_status FROM participants p JOIN events e ON p.event_id = e.id WHERE p.id = $1`, [pId]);
+          participant = pFallback.rows[0];
+        }
+      }
+    }
+
+    if (participant.status !== 'active') {
+      return error(res, `Your team entry in this contest is currently ${participant.status}.`, 403);
+    }
+
+    const { tokenPayload, user } = buildStudentPayload(student, participant);
+    const token = generateToken(tokenPayload);
+
+    return success(
+      res,
+      { token, user, isNew },
+      isNew ? `Joined ${event.name} successfully!` : `Switched active contest to ${event.name}.`,
+      isNew ? 201 : 200
+    );
+  } catch (err) {
+    console.error('[Student Join Contest Error]:', err);
+    return error(res, 'Failed to join contest.', 500, err.message);
+  }
+}
+
+// Switch active contest among student's enrolled contests
+async function switchStudentContest(req, res) {
+  try {
+    const studentId = req.user.studentId;
+    const { event_id } = req.body;
+    if (!studentId || !event_id) {
+      return error(res, 'Student account and Event ID are required.', 400);
+    }
+
+    const studentRes = await db.query(`SELECT * FROM students WHERE id = $1`, [studentId]);
+    if (studentRes.rows.length === 0) return error(res, 'Student not found.', 404);
+    const student = studentRes.rows[0];
+
+    const participant = await fetchLatestStudentParticipant(student.id, event_id);
+    if (!participant) {
+      return error(res, 'You have not joined this contest yet.', 404);
+    }
+
+    const { tokenPayload, user } = buildStudentPayload(student, participant);
+    const token = generateToken(tokenPayload);
+
+    return success(res, { token, user }, `Active contest switched to ${participant.event_name}.`);
+  } catch (err) {
+    console.error('[Switch Student Contest Error]:', err);
+    return error(res, 'Failed to switch contest.', 500, err.message);
+  }
+}
+
+// List contests joined by the signed-in student + open public contests
+async function getStudentContests(req, res) {
+  try {
+    const studentId = req.user.studentId || null;
+    const currentEventId = req.user.eventId || null;
+
+    let enrolled = [];
+    if (studentId) {
+      const enrolledRes = await db.query(
+        `SELECT p.id as participant_id, p.participant_code, p.display_name, p.preferred_language, p.is_eliminated, p.joined_at,
+                e.id as event_id, e.name as event_name, e.description, e.contest_code, e.status as event_status, e.visibility, e.allowed_languages, e.total_rounds
+         FROM participants p
+         JOIN events e ON p.event_id = e.id
+         WHERE p.student_id = $1 AND e.is_deleted = FALSE
+         ORDER BY p.joined_at DESC`,
+        [studentId]
+      );
+      enrolled = enrolledRes.rows;
+    } else if (currentEventId) {
+      const singleRes = await db.query(
+        `SELECT p.id as participant_id, p.participant_code, p.display_name, p.preferred_language, p.is_eliminated, p.joined_at,
+                e.id as event_id, e.name as event_name, e.description, e.contest_code, e.status as event_status, e.visibility, e.allowed_languages, e.total_rounds
+         FROM participants p
+         JOIN events e ON p.event_id = e.id
+         WHERE p.id = $1 AND e.is_deleted = FALSE`,
+        [req.user.id]
+      );
+      enrolled = singleRes.rows;
+    }
+
+    const publicRes = await db.query(
+      `SELECT e.id, e.name, e.description, e.contest_code, e.status, e.allowed_languages, e.total_rounds,
+              o.full_name as organizer_name,
+              (SELECT COUNT(*) FROM participants WHERE event_id = e.id AND status = 'active')::int as registered_count
+       FROM events e
+       JOIN organizers o ON e.organizer_id = o.id
+       WHERE e.visibility = 'public' AND e.is_deleted = FALSE AND e.status IN ('upcoming', 'live')
+       ORDER BY CASE WHEN e.status = 'live' THEN 0 ELSE 1 END, e.created_at DESC
+       LIMIT 12`
+    );
+
+    return success(res, {
+      enrolledContests: enrolled,
+      publicContests: publicRes.rows,
+      activeEventId: currentEventId,
+    });
+  } catch (err) {
+    console.error('[Get Student Contests Error]:', err);
+    return error(res, 'Failed to fetch contests.', 500, err.message);
+  }
+}
+
+// Update signed-in student profile
+async function updateStudentProfile(req, res) {
+  try {
+    const studentId = req.user.studentId;
+    if (!studentId) {
+      return error(res, 'Profile editing requires a registered Student Account.', 403);
+    }
+
+    const { full_name, institution, preferred_language, bio } = req.body;
+    const allowedLangs = ['python', 'javascript', 'cpp', 'java', 'c'];
+    const cleanLang = preferred_language && allowedLangs.includes(String(preferred_language).toLowerCase())
+      ? String(preferred_language).toLowerCase()
+      : null;
+
+    const result = await db.query(
+      `UPDATE students SET
+        full_name = COALESCE($1, full_name),
+        institution = COALESCE($2, institution),
+        preferred_language = COALESCE($3, preferred_language),
+        bio = COALESCE($4, bio),
+        updated_at = CURRENT_TIMESTAMP
+       WHERE id = $5
+       RETURNING id, full_name, email, institution, preferred_language, bio, is_active, created_at`,
+      [full_name?.trim() || null, institution !== undefined ? institution.trim() : null, cleanLang, bio !== undefined ? bio.trim() : null, studentId]
+    );
+
+    if (result.rows.length === 0) return error(res, 'Student not found.', 404);
+    const student = result.rows[0];
+    const activeParticipant = req.user.eventId ? await fetchLatestStudentParticipant(student.id, req.user.eventId) : null;
+    const { user } = buildStudentPayload(student, activeParticipant);
+
+    return success(res, { user }, 'Student profile updated successfully.');
+  } catch (err) {
+    console.error('[Update Student Profile Error]:', err);
+    return error(res, 'Failed to update profile.', 500, err.message);
+  }
+}
+
 // Organizer Registration
 async function registerOrganizer(req, res) {
   try {
@@ -244,15 +626,34 @@ async function directEnterParticipant(req, res) {
       return error(res, `Selected language '${chosenLang}' is not enabled for this contest. Choose from: ${allowedLangs.join(', ')}.`, 400);
     }
 
-    // Check if this name/team already exists in the contest
-    const existingRes = await db.query(
-      `SELECT p.*, e.name as event_name, e.status as event_status, e.visibility
-       FROM participants p
-       JOIN events e ON p.event_id = e.id
-       WHERE p.event_id = $1 AND LOWER(p.display_name) = LOWER($2)
-       LIMIT 1`,
-      [event.id, cleanName]
-    );
+    let callerStudentId = null;
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      try {
+        const decoded = jwt.verify(authHeader.split(' ')[1], config.jwtSecret);
+        if (decoded?.studentId) callerStudentId = decoded.studentId;
+      } catch (_) {}
+    }
+
+    // Check if this student or name/team already exists in the contest
+    const existingRes = callerStudentId
+      ? await db.query(
+          `SELECT p.*, e.name as event_name, e.status as event_status, e.visibility
+           FROM participants p
+           JOIN events e ON p.event_id = e.id
+           WHERE p.event_id = $1 AND (p.student_id = $2 OR LOWER(p.display_name) = LOWER($3))
+           ORDER BY CASE WHEN p.student_id = $2 THEN 0 ELSE 1 END
+           LIMIT 1`,
+          [event.id, callerStudentId, cleanName]
+        )
+      : await db.query(
+          `SELECT p.*, e.name as event_name, e.status as event_status, e.visibility
+           FROM participants p
+           JOIN events e ON p.event_id = e.id
+           WHERE p.event_id = $1 AND LOWER(p.display_name) = LOWER($2)
+           LIMIT 1`,
+          [event.id, cleanName]
+        );
 
     let participant;
     let isNew = false;
@@ -261,6 +662,10 @@ async function directEnterParticipant(req, res) {
       participant = existingRes.rows[0];
       if (participant.status !== 'active') {
         return error(res, `Your team entry is currently ${participant.status}. Contact the organizer.`, 403);
+      }
+      if (callerStudentId && !participant.student_id) {
+        await db.query(`UPDATE participants SET student_id = $1 WHERE id = $2`, [callerStudentId, participant.id]);
+        participant.student_id = callerStudentId;
       }
       // Update preferred language if not set yet and no modification submitted
       if (preferred_language && !participant.preferred_language) {
@@ -282,6 +687,7 @@ async function directEnterParticipant(req, res) {
         preferredLanguage: chosenLang,
         accessCodeHash: null,
         status: 'active',
+        studentId: callerStudentId,
       });
 
       isNew = true;
@@ -295,28 +701,41 @@ async function directEnterParticipant(req, res) {
       participant = insertedRes.rows[0];
     }
 
-    const token = generateToken({
-      id: participant.id,
-      participantId: participant.id,
-      eventId: participant.event_id,
-      participantCode: participant.participant_code,
-      name: participant.display_name,
-      preferredLanguage: participant.preferred_language,
-      role: 'participant'
-    });
+    let token;
+    let responseUser;
+    if (callerStudentId) {
+      const stRes = await db.query(`SELECT * FROM students WHERE id = $1`, [callerStudentId]);
+      if (stRes.rows.length > 0) {
+        const built = buildStudentPayload(stRes.rows[0], participant);
+        token = generateToken(built.tokenPayload);
+        responseUser = built.user;
+      }
+    }
+    if (!token) {
+      token = generateToken({
+        id: participant.id,
+        participantId: participant.id,
+        eventId: participant.event_id,
+        participantCode: participant.participant_code,
+        name: participant.display_name,
+        preferredLanguage: participant.preferred_language,
+        role: 'participant'
+      });
+      const { access_code_hash, ...safeParticipant } = participant;
+      responseUser = { ...safeParticipant, role: 'participant' };
+    }
 
     await logAudit({
       eventId: participant.event_id,
       actorId: participant.id,
-      actorRole: 'participant',
+      actorRole: responseUser.role,
       action: isNew ? 'PARTICIPANT_DIRECT_JOINED' : 'PARTICIPANT_DIRECT_RESUMED',
       details: { display_name: participant.display_name, preferred_language: participant.preferred_language }
     });
 
-    const { access_code_hash, ...safeParticipant } = participant;
     return success(
       res,
-      { token, user: { ...safeParticipant, role: 'participant' }, isNew },
+      { token, user: responseUser, isNew },
       isNew ? 'Entered contest successfully!' : 'Welcome back! Resumed your contest session.',
       isNew ? 201 : 200
     );
@@ -387,6 +806,21 @@ async function getMe(req, res) {
       return success(res, { user: { ...result.rows[0], role: 'organizer' } });
     }
 
+    if (role === 'student') {
+      const studentId = req.user.studentId || id;
+      const stRes = await db.query(
+        `SELECT id, full_name, email, institution, preferred_language, bio, is_active, created_at FROM students WHERE id = $1`,
+        [studentId]
+      );
+      if (stRes.rows.length === 0) return error(res, 'Student not found.', 404);
+      const student = stRes.rows[0];
+      const activeParticipant = req.user.eventId
+        ? await fetchLatestStudentParticipant(student.id, req.user.eventId)
+        : await fetchLatestStudentParticipant(student.id);
+      const { user } = buildStudentPayload(student, activeParticipant);
+      return success(res, { user });
+    }
+
     if (role === 'participant') {
       const result = await db.query(
         `SELECT p.id, p.event_id, p.participant_code, p.display_name, p.preferred_language, p.is_eliminated, p.eliminated_round, p.status, e.name as event_name, e.status as event_status, e.max_errors_per_submission
@@ -419,6 +853,12 @@ async function getMe(req, res) {
 module.exports = {
   registerOrganizer,
   loginOrganizer,
+  registerStudent,
+  loginStudent,
+  joinContestAsStudent,
+  switchStudentContest,
+  getStudentContests,
+  updateStudentProfile,
   loginParticipant,
   directEnterParticipant,
   loginAdmin,

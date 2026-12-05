@@ -9,6 +9,7 @@ import Timer from '../../components/Timer';
 import Loading from '../../components/Loading';
 import { useContestTimerSync } from '../../hooks/useContestTimerSync';
 import { useCodeExecution } from '../../hooks/useCodeExecution';
+import { SUPPORTED_LANGUAGES } from '../../utils/languages';
 import {
   Bug,
   Play,
@@ -369,14 +370,13 @@ export default function BugIntroWorkspace() {
                     value={String(task.language || '').toLowerCase()}
                     onChange={(e) => handleLanguageChange(e.target.value)}
                     disabled={switchingLang}
-                    className="px-2.5 py-1 rounded-lg border border-[#27272e] bg-[#121215] text-xs font-mono uppercase font-bold text-zinc-300 focus:outline-none focus:border-[#facc15] disabled:opacity-50"
+                    className="px-2.5 py-1 rounded-lg border border-[#27272e] bg-[#121215] text-xs font-mono font-bold text-zinc-300 focus:outline-none focus:border-[#facc15] disabled:opacity-50"
                   >
-                    {(taskData.allowed_languages || taskData.available_languages || [task.language]).map((lang) => {
-                      const norm = String(lang).toLowerCase();
-                      const hasQuestion = !taskData.available_languages || taskData.available_languages.includes(norm);
+                    {SUPPORTED_LANGUAGES.map((langObj) => {
+                      const hasQuestion = !taskData.available_languages || taskData.available_languages.includes(langObj.id);
                       return (
-                        <option key={norm} value={norm} disabled={!hasQuestion}>
-                          {norm.toUpperCase()}{!hasQuestion ? ' (No question set)' : ''}
+                        <option key={langObj.id} value={langObj.id} disabled={!hasQuestion}>
+                          {langObj.label}{!hasQuestion ? ' (No question set)' : ''}
                         </option>
                       );
                     })}

@@ -19,7 +19,10 @@ import {
   Layers,
   Sparkles,
   PanelLeftOpen,
-  X
+  X,
+  History,
+  KeyRound,
+  Terminal
 } from 'lucide-react';
 
 export default function Sidebar() {
@@ -30,6 +33,7 @@ export default function Sidebar() {
 
   const isContestView = Boolean(contestId) && location.pathname.includes('/organizer/contests/');
   const isAdmin = user?.role === 'admin';
+  const isStudentPortal = user?.role === 'student' || user?.role === 'participant';
 
   useEffect(() => {
     setMobileOpen(false);
@@ -66,9 +70,26 @@ export default function Sidebar() {
     { name: 'Profile Settings', path: '/organizer/profile', icon: Settings },
   ];
 
-  const navItems = isAdmin ? adminNav : isContestView ? contestNav : generalNav;
+  const studentNav = [
+    { name: 'Arena Dashboard', path: '/student/dashboard', icon: LayoutDashboard, exact: true },
+    { name: 'Join & My Contests', path: '/student/contests', icon: KeyRound },
+    { name: 'Code Playground', path: '/student/playground', icon: Terminal },
+    { name: 'Played History', path: '/student/history', icon: History },
+    { name: 'Results & Standings', path: '/student/results', icon: Trophy },
+    { name: 'Student Profile', path: '/student/profile', icon: Settings },
+  ];
+
+  const navItems = isAdmin
+    ? adminNav
+    : isStudentPortal
+    ? studentNav
+    : isContestView
+    ? contestNav
+    : generalNav;
   const sectionLabel = isAdmin
     ? 'Platform Admin Portal'
+    : isStudentPortal
+    ? 'Student Portal'
     : isContestView
     ? 'Contest Controls'
     : 'Organizer Navigation';
@@ -118,15 +139,6 @@ export default function Sidebar() {
                   <item.icon className={`w-4 h-4 shrink-0 ${item.highlight && !isActive ? 'text-[#facc15]' : ''}`} />
                   <span className="truncate">{item.name}</span>
                 </div>
-                {item.highlight && (
-                  <span
-                    className={`flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md uppercase shrink-0 ${
-                      isActive ? 'bg-black/15 text-black' : 'bg-[#facc15]/20 text-[#facc15]'
-                    }`}
-                  >
-                    <Sparkles className="w-3 h-3" /> Core
-                  </span>
-                )}
               </>
             )}
           </NavLink>

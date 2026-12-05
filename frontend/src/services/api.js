@@ -31,6 +31,12 @@ api.interceptors.response.use(
 export const authApi = {
   loginOrganizer: (data) => api.post('/auth/organizer/login', data),
   registerOrganizer: (data) => api.post('/auth/organizer/register', data),
+  registerStudent: (data) => api.post('/auth/student/register', data),
+  loginStudent: (data) => api.post('/auth/student/login', data),
+  joinContestAsStudent: (data) => api.post('/auth/student/join-contest', data),
+  switchStudentContest: (data) => api.post('/auth/student/switch-contest', data),
+  getStudentContests: () => api.get('/auth/student/contests'),
+  updateStudentProfile: (data) => api.patch('/auth/student/profile', data),
   loginParticipant: (data) => api.post('/auth/participant/login', data),
   directEnterParticipant: (data) => api.post('/auth/participant/direct-enter', data),
   loginAdmin: (data) => api.post('/auth/admin/login', data),
