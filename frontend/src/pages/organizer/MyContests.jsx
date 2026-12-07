@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { eventApi } from '../../services/api';
 import ContestCard from '../../components/ContestCard';
 import Loading from '../../components/Loading';
+import { useOrganizerLiveSync } from '../../hooks/useContestTimerSync';
 import { Plus, Search, Filter, Trophy, ArrowRight, Lock, Globe } from 'lucide-react';
 
 export default function MyContests() {
@@ -11,21 +12,24 @@ export default function MyContests() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
-  useEffect(() => {
-    async function loadContests() {
-      try {
-        const res = await eventApi.getMyEvents();
-        if (res.success && res.data) {
-          setContests(res.data.contests || []);
-        }
-      } catch (err) {
-        console.error('Failed to load contests:', err);
-      } finally {
-        setLoading(false);
+  const loadContests = useCallback(async () => {
+    try {
+      const res = await eventApi.getMyEvents();
+      if (res.success && res.data) {
+        setContests(res.data.contests || []);
       }
+    } catch (err) {
+      console.error('Failed to load contests:', err);
+    } finally {
+      setLoading(false);
     }
-    loadContests();
   }, []);
+
+  useEffect(() => {
+    loadContests();
+  }, [loadContests]);
+
+  useOrganizerLiveSync(loadContests, true);
 
   const filtered = contests.filter((c) => {
     const matchesSearch = c.name.toLowerCase().includes(search.toLowerCase());

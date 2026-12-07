@@ -37,9 +37,13 @@ async function getAssignments(req, res) {
       [id, round.event_id]
     );
 
-    // Also get all available code blocks for the dropdown
+    // Also get all available code blocks for the dropdown (owned + linked from Code Library)
     const blocksRes = await db.query(
-      `SELECT id, title, language, difficulty FROM code_blocks WHERE event_id = $1 ORDER BY title ASC`,
+      `SELECT id, title, language, difficulty
+       FROM code_blocks
+       WHERE COALESCE(is_archived, FALSE) = FALSE
+         AND (event_id = $1 OR EXISTS (SELECT 1 FROM contest_code_blocks ccb WHERE ccb.event_id = $1 AND ccb.code_block_id = code_blocks.id))
+       ORDER BY title ASC`,
       [round.event_id]
     );
 
@@ -136,8 +140,14 @@ async function autoDistribute(req, res) {
     );
     const participants = partsRes.rows;
 
-    // Fetch available challenges
-    const blocksRes = await db.query(`SELECT id, language FROM code_blocks WHERE event_id = $1`, [eventId]);
+    // Fetch available challenges (owned + linked from Code Library)
+    const blocksRes = await db.query(
+      `SELECT id, language
+       FROM code_blocks
+       WHERE COALESCE(is_archived, FALSE) = FALSE
+         AND (event_id = $1 OR EXISTS (SELECT 1 FROM contest_code_blocks ccb WHERE ccb.event_id = $1 AND ccb.code_block_id = code_blocks.id))`,
+      [eventId]
+    );
     const blocks = blocksRes.rows;
 
     if (blocks.length === 0) {

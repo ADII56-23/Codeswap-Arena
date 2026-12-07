@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { eventApi } from '../../services/api';
 import ContestCard from '../../components/ContestCard';
 import Loading from '../../components/Loading';
+import { useOrganizerLiveSync } from '../../hooks/useContestTimerSync';
 import {
   Trophy,
   Users,
@@ -19,21 +20,24 @@ export default function OrganizerDashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    async function loadDashboard() {
-      try {
-        const res = await eventApi.getMyEvents();
-        if (res.success && res.data) {
-          setData(res.data);
-        }
-      } catch (err) {
-        console.error('Failed to load organizer dashboard:', err);
-      } finally {
-        setLoading(false);
+  const loadDashboard = useCallback(async () => {
+    try {
+      const res = await eventApi.getMyEvents();
+      if (res.success && res.data) {
+        setData(res.data);
       }
+    } catch (err) {
+      console.error('Failed to load organizer dashboard:', err);
+    } finally {
+      setLoading(false);
     }
-    loadDashboard();
   }, []);
+
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  useOrganizerLiveSync(loadDashboard, true);
 
   if (loading) return <Loading message="Loading organizer metrics..." />;
 

@@ -4,7 +4,7 @@ const db = require('../database/db');
 const { success, error } = require('../utils/response');
 const { logAudit } = require('../utils/auditLogger');
 const { insertParticipantWithUniqueCode } = require('../utils/contestCode');
-const { emitToContest } = require('../socket/socketManager');
+const { emitParticipantChange } = require('../socket/socketManager');
 
 // Generate access code
 function generateAccessCode() {
@@ -88,7 +88,7 @@ async function addParticipant(req, res) {
       details: { participant_code: pCode, display_name }
     });
 
-    emitToContest(id, 'contest_updated', { eventId: id, source: 'participant_added' });
+    emitParticipantChange(id, event.organizer_id, 'participant_added');
 
     return success(res, {
       id: pId,
@@ -158,7 +158,7 @@ async function importParticipants(req, res) {
       details: { count: createdList.length }
     });
 
-    emitToContest(id, 'contest_updated', { eventId: id, source: 'participants_imported' });
+    emitParticipantChange(id, event.organizer_id, 'participants_imported');
 
     return success(res, {
       imported_count: createdList.length,
@@ -186,7 +186,9 @@ async function updateParticipant(req, res) {
       [status, display_name, email, id]
     );
     if (updatedRes.rows[0]?.event_id) {
-      emitToContest(updatedRes.rows[0].event_id, 'contest_updated', { eventId: updatedRes.rows[0].event_id, participantId: id, source: 'participant_updated' });
+      const evId = updatedRes.rows[0].event_id;
+      const orgRes = await db.query(`SELECT organizer_id FROM events WHERE id = $1`, [evId]);
+      emitParticipantChange(evId, orgRes.rows[0]?.organizer_id || null, 'participant_updated');
     }
 
     return success(res, null, 'Participant updated successfully.');
@@ -212,7 +214,9 @@ async function deleteParticipant(req, res) {
 
     const delRes = await db.query(`DELETE FROM participants WHERE id = $1 RETURNING event_id`, [id]);
     if (delRes.rows[0]?.event_id) {
-      emitToContest(delRes.rows[0].event_id, 'contest_updated', { eventId: delRes.rows[0].event_id, participantId: id, source: 'participant_deleted' });
+      const evId = delRes.rows[0].event_id;
+      const orgRes = await db.query(`SELECT organizer_id FROM events WHERE id = $1`, [evId]);
+      emitParticipantChange(evId, orgRes.rows[0]?.organizer_id || null, 'participant_deleted');
     }
     return success(res, null, 'Participant removed successfully.');
   } catch (err) {

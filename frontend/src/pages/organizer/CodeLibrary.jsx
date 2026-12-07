@@ -337,9 +337,10 @@ export default function CodeLibrary() {
   };
 
   const handleDelete = async (blockId) => {
-    if (!window.confirm('Delete this code challenge from the library?')) return;
+    if (!window.confirm('Remove this code challenge from the library? Pending assignments using it will also be cleared.')) return;
     try {
-      await codeBlockApi.deleteCodeBlock(blockId);
+      const res = await codeBlockApi.deleteCodeBlock(blockId);
+      if (res?.message) setBannerMsg(res.message);
       fetchChallenges();
     } catch (err) {
       alert(err.message || 'Failed to delete challenge.');

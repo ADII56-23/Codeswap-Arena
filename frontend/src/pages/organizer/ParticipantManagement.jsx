@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { participantApi } from '../../services/api';
 import Loading from '../../components/Loading';
+import { useContestTimerSync } from '../../hooks/useContestTimerSync';
 import {
   Users,
   Plus,
@@ -36,7 +37,7 @@ export default function ParticipantManagement() {
   const [actionError, setActionError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const fetchParticipants = async () => {
+  const fetchParticipants = useCallback(async () => {
     try {
       const res = await participantApi.getParticipants(id);
       if (res.success && res.data) {
@@ -47,11 +48,13 @@ export default function ParticipantManagement() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
 
   useEffect(() => {
     fetchParticipants();
-  }, [id]);
+  }, [fetchParticipants]);
+
+  useContestTimerSync(id, fetchParticipants, Boolean(id));
 
   // Single Add
   const handleAddSubmit = async (e) => {

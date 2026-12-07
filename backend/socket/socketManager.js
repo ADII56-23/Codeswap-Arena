@@ -37,6 +37,9 @@ function initSocket(server) {
 
   io.on('connection', (socket) => {
     console.log(`[Socket] Client connected: ${socket.id} (User: ${socket.user ? socket.user.role : 'guest'})`);
+    if (socket.user && socket.user.id) {
+      socket.join(`user_${socket.user.id}`);
+    }
 
     // Join Contest Room
     socket.on('join_contest', ({ eventId }) => {
@@ -97,9 +100,21 @@ function emitToUser(userId, eventName, payload) {
   }
 }
 
+function emitParticipantChange(eventId, organizerId = null, source = 'participants_updated') {
+  if (!ioInstance || !eventId) return;
+  const payload = { eventId, source, timestamp: Date.now() };
+  ioInstance.to(`contest_${eventId}`).emit('participants_updated', payload);
+  ioInstance.to(`contest_${eventId}`).emit('contest_updated', payload);
+  if (organizerId) {
+    ioInstance.to(`user_${organizerId}`).emit('participants_updated', payload);
+    ioInstance.to(`user_${organizerId}`).emit('contest_updated', payload);
+  }
+}
+
 module.exports = {
   initSocket,
   getIo,
   emitToContest,
-  emitToUser
+  emitToUser,
+  emitParticipantChange
 };

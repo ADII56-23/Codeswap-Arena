@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { eventApi } from '../../services/api';
 import Loading from '../../components/Loading';
+import { useContestTimerSync } from '../../hooks/useContestTimerSync';
 import {
   Trophy,
   Users,
@@ -27,21 +28,24 @@ export default function ContestOverview() {
   const [regeneratedPin, setRegeneratedPin] = useState(null);
   const [isRegenerating, setIsRegenerating] = useState(false);
 
-  useEffect(() => {
-    async function loadOverview() {
-      try {
-        const res = await eventApi.getEvent(id);
-        if (res.success && res.data) {
-          setData(res.data);
-        }
-      } catch (err) {
-        console.error('Failed to load contest overview:', err);
-      } finally {
-        setLoading(false);
+  const loadOverview = useCallback(async () => {
+    try {
+      const res = await eventApi.getEvent(id);
+      if (res.success && res.data) {
+        setData(res.data);
       }
+    } catch (err) {
+      console.error('Failed to load contest overview:', err);
+    } finally {
+      setLoading(false);
     }
-    loadOverview();
   }, [id]);
+
+  useEffect(() => {
+    loadOverview();
+  }, [loadOverview]);
+
+  useContestTimerSync(id, loadOverview, Boolean(id));
 
   const handleRegeneratePin = async () => {
     if (!window.confirm('Regenerate contest PIN? The old PIN will immediately stop working.')) return;

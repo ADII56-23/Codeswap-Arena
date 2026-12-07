@@ -6,6 +6,7 @@ const config = require('../config/config');
 const { success, error } = require('../utils/response');
 const { logAudit } = require('../utils/auditLogger');
 const { findEventByCode, insertParticipantWithUniqueCode } = require('../utils/contestCode');
+const { emitParticipantChange } = require('../socket/socketManager');
 
 function generateToken(payload) {
   return jwt.sign(payload, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
@@ -262,6 +263,8 @@ async function joinContestAsStudent(req, res) {
 
     const { tokenPayload, user } = buildStudentPayload(student, participant);
     const token = generateToken(tokenPayload);
+
+    emitParticipantChange(event.id, event.organizer_id, isNew ? 'student_joined' : 'student_resumed');
 
     return success(
       res,
@@ -732,6 +735,8 @@ async function directEnterParticipant(req, res) {
       action: isNew ? 'PARTICIPANT_DIRECT_JOINED' : 'PARTICIPANT_DIRECT_RESUMED',
       details: { display_name: participant.display_name, preferred_language: participant.preferred_language }
     });
+
+    emitParticipantChange(participant.event_id, event.organizer_id, isNew ? 'direct_joined' : 'direct_resumed');
 
     return success(
       res,

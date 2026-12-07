@@ -21,10 +21,10 @@ async function getCodeBlocks(req, res) {
 
     if (event_id) {
       params.push(event_id);
-      queryStr += ` WHERE cb.event_id = $1`;
+      queryStr += ` WHERE COALESCE(cb.is_archived, FALSE) = FALSE AND (cb.event_id = $1 OR EXISTS (SELECT 1 FROM contest_code_blocks ccb WHERE ccb.event_id = $1 AND ccb.code_block_id = cb.id))`;
     } else {
       params.push(req.user.id);
-      queryStr += ` WHERE cb.organizer_id = $1`;
+      queryStr += ` WHERE cb.organizer_id = $1 AND COALESCE(cb.is_archived, FALSE) = FALSE`;
     }
 
     queryStr += ` ORDER BY cb.created_at DESC`;
@@ -255,25 +255,89 @@ async function updateCodeBlock(req, res) {
 
 // DELETE /api/code-blocks/:id
 async function deleteCodeBlock(req, res) {
+  const client = await db.getClient();
   try {
     const { id } = req.params;
-    const existingBlock = await db.query(`SELECT event_id FROM code_blocks WHERE id = $1`, [id]);
-    const blockEventId = existingBlock.rows[0]?.event_id;
-    await db.query(`DELETE FROM code_blocks WHERE id = $1`, [id]);
-    if (blockEventId) {
-      emitToContest(blockEventId, 'assignments_updated', { codeBlockId: id, source: 'code_block_deleted' });
-      emitToContest(blockEventId, 'contest_updated', { eventId: blockEventId, source: 'code_block_deleted' });
+    const existingBlock = await client.query(
+      `SELECT id, event_id, organizer_id FROM code_blocks WHERE id = $1`,
+      [id]
+    );
+    if (existingBlock.rows.length === 0) {
+      await client.rollback();
+      return error(res, 'Code challenge not found.', 404);
     }
-    return success(res, null, 'Challenge deleted successfully.');
+
+    const block = existingBlock.rows[0];
+    if (req.user.role !== 'admin' && block.organizer_id !== req.user.id) {
+      await client.rollback();
+      return error(res, 'You do not have permission to delete this challenge.', 403);
+    }
+
+    // Collect affected contest IDs for live UI sync
+    const affectedEventsRes = await client.query(
+      `SELECT DISTINCT r.event_id
+       FROM code_assignments ca
+       JOIN rounds r ON ca.round_id = r.id
+       WHERE ca.code_block_id = $1
+       UNION
+       SELECT event_id FROM contest_code_blocks WHERE code_block_id = $1`,
+      [id]
+    );
+    const affectedEventIds = new Set(affectedEventsRes.rows.map((r) => r.event_id).filter(Boolean));
+    if (block.event_id) affectedEventIds.add(block.event_id);
+
+    // 1. Remove pending/unsubmitted student assignments referencing this challenge
+    await client.query(
+      `DELETE FROM code_assignments ca
+       WHERE ca.code_block_id = $1
+         AND NOT EXISTS (
+           SELECT 1 FROM modification_submissions ms
+           WHERE ms.round_id = ca.round_id AND ms.participant_id = ca.participant_id
+         )`,
+      [id]
+    );
+
+    // 2. Unlink from contest_code_blocks
+    await client.query(`DELETE FROM contest_code_blocks WHERE code_block_id = $1`, [id]);
+
+    // 3. Check if any historical submissions or locked assignments still reference this block
+    const modCheck = await client.query(
+      `SELECT
+        (SELECT COUNT(*) FROM modification_submissions WHERE code_block_id = $1)::int as mod_count,
+        (SELECT COUNT(*) FROM code_assignments WHERE code_block_id = $1)::int as assign_count`,
+      [id]
+    );
+    const hasHistory =
+      (modCheck.rows[0]?.mod_count || 0) > 0 || (modCheck.rows[0]?.assign_count || 0) > 0;
+
+    if (hasHistory) {
+      // Preserve FK integrity for past round evaluations while removing from library & active pools
+      await client.query(
+        `UPDATE code_blocks SET is_archived = TRUE, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
+        [id]
+      );
+    } else {
+      await client.query(`DELETE FROM code_blocks WHERE id = $1`, [id]);
+    }
+
+    await client.commit();
+
+    for (const evId of affectedEventIds) {
+      emitToContest(evId, 'assignments_updated', { codeBlockId: id, source: 'code_block_deleted' });
+      emitToContest(evId, 'contest_updated', { eventId: evId, source: 'code_block_deleted' });
+    }
+
+    return success(res, { id, archived: hasHistory }, 'Challenge removed from library successfully.');
   } catch (err) {
+    await client.rollback();
     console.error('[Delete Code Block Error]:', err);
     return error(res, 'Failed to delete challenge.', 500, err.message);
   }
 }
 
 // POST /api/code-blocks/:id/assign-to-contest
-// Copies a library challenge (and its multi-language variants if any) into a contest
-// and optionally assigns it to students in a chosen round.
+// Links a library challenge (and its multi-language variants if any) into a contest
+// without duplicating code_blocks rows, and optionally assigns it to students in a chosen round.
 async function assignFromLibrary(req, res) {
   try {
     const { id } = req.params;
@@ -305,7 +369,7 @@ async function assignFromLibrary(req, res) {
     }
 
     // Fetch source block
-    const sourceRes = await db.query(`SELECT * FROM code_blocks WHERE id = $1`, [id]);
+    const sourceRes = await db.query(`SELECT * FROM code_blocks WHERE id = $1 AND COALESCE(is_archived, FALSE) = FALSE`, [id]);
     if (sourceRes.rows.length === 0) {
       return error(res, 'Code challenge not found.', 404);
     }
@@ -315,7 +379,7 @@ async function assignFromLibrary(req, res) {
     let sourceVariants = [sourceBlock];
     if (sourceBlock.problem_group_id) {
       const groupRes = await db.query(
-        `SELECT * FROM code_blocks WHERE problem_group_id = $1 ORDER BY created_at ASC`,
+        `SELECT * FROM code_blocks WHERE problem_group_id = $1 AND COALESCE(is_archived, FALSE) = FALSE ORDER BY created_at ASC`,
         [sourceBlock.problem_group_id]
       );
       if (groupRes.rows.length > 0) {
@@ -323,68 +387,19 @@ async function assignFromLibrary(req, res) {
       }
     }
 
-    const importedBlocks = [];
-
-    if (sourceBlock.event_id === event_id) {
-      // Already belongs to target contest — reuse existing block(s)
-      importedBlocks.push(...sourceVariants);
-    } else {
-      const newGroupId = sourceVariants.length > 1 ? uuidv4() : null;
-
-      for (const variant of sourceVariants) {
-        // Reuse if an identical title + language already exists in target contest
-        const dupRes = await db.query(
-          `SELECT * FROM code_blocks
-           WHERE event_id = $1 AND LOWER(title) = LOWER($2) AND LOWER(language) = LOWER($3)
-           LIMIT 1`,
-          [event_id, variant.title, variant.language]
-        );
-        if (dupRes.rows.length > 0) {
-          importedBlocks.push(dupRes.rows[0]);
-          continue;
-        }
-
-        const newBlockId = uuidv4();
+    // Reuse existing code_blocks rows by linking them to target contest via contest_code_blocks (no duplicate copies!)
+    for (const variant of sourceVariants) {
+      if (variant.event_id !== event_id) {
         await db.query(
-          `INSERT INTO code_blocks (
-            id, event_id, organizer_id, problem_group_id, title, description,
-            language, difficulty, original_code, input_format, expected_output,
-            time_limit_ms, memory_limit_kb, marks
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
-          [
-            newBlockId,
-            event_id,
-            req.user.id,
-            newGroupId,
-            variant.title,
-            variant.description,
-            variant.language,
-            variant.difficulty,
-            variant.original_code,
-            variant.input_format,
-            variant.expected_output,
-            variant.time_limit_ms || 2000,
-            variant.memory_limit_kb || 128000,
-            variant.marks || 100
-          ]
+          `INSERT INTO contest_code_blocks (id, event_id, code_block_id)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (event_id, code_block_id) DO NOTHING`,
+          [uuidv4(), event_id, variant.id]
         );
-
-        const tcRes = await db.query(
-          `SELECT is_hidden, input_data, expected_output, marks
-           FROM test_cases WHERE code_block_id = $1 ORDER BY created_at ASC`,
-          [variant.id]
-        );
-        for (const tc of tcRes.rows) {
-          await db.query(
-            `INSERT INTO test_cases (id, code_block_id, is_hidden, input_data, expected_output, marks)
-             VALUES ($1, $2, $3, $4, $5, $6)`,
-            [uuidv4(), newBlockId, tc.is_hidden, tc.input_data, tc.expected_output, tc.marks || 10]
-          );
-        }
-
-        importedBlocks.push({ ...variant, id: newBlockId, event_id });
       }
     }
+
+    const importedBlocks = sourceVariants;
 
     let assignedCount = 0;
     if (assign_to_students) {
@@ -429,8 +444,8 @@ async function assignFromLibrary(req, res) {
     }
 
     const message = assign_to_students
-      ? `Fetched "${sourceBlock.title}" into ${targetEvent.name} and assigned to ${assignedCount} active student(s).`
-      : `Fetched "${sourceBlock.title}" into ${targetEvent.name}'s contest library.`;
+      ? `Linked "${sourceBlock.title}" to ${targetEvent.name} and assigned to ${assignedCount} active student(s).`
+      : `Linked "${sourceBlock.title}" into ${targetEvent.name}'s contest library.`;
 
     emitToContest(event_id, 'assignments_updated', { roundId: round_id || null, source: 'library_assign' });
     emitToContest(event_id, 'contest_updated', { eventId: event_id, source: 'library_assign' });

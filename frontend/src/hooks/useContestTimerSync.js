@@ -3,20 +3,24 @@ import { getSocket, joinContestRoom, leaveContestRoom } from '../services/socket
 
 const FALLBACK_POLL_INTERVAL_MS = 20000;
 
-/**
- * Keeps organizer and participant views synchronized in real time via Socket.IO
- * contest rooms, tab-focus resync, and a low-frequency guarded fallback poll.
- *
- * @param {string|null|undefined} eventId
- * @param {(eventName: string, payload?: any) => void | Promise<any>} onSync
- * @param {boolean} enabled
- */
-export function useContestTimerSync(eventId, onSync, enabled = true) {
+const SYNC_EVENTS = [
+  'timer_paused',
+  'timer_resumed',
+  'round_status_change',
+  'swaps_published',
+  'submissions_locked',
+  'assignments_updated',
+  'evaluations_updated',
+  'participants_updated',
+  'contest_updated',
+];
+
+function useSocketSyncCore({ enabled, onConnect, eventIdToLeave = null }, onSync) {
   const callbackRef = useRef(onSync);
   callbackRef.current = onSync;
 
   useEffect(() => {
-    if (!eventId || !enabled) return;
+    if (!enabled) return;
 
     const socket = getSocket();
     let pollInFlight = false;
@@ -31,27 +35,16 @@ export function useContestTimerSync(eventId, onSync, enabled = true) {
       }
     };
 
-    if (socket.connected) {
-      joinContestRoom(eventId);
-    }
-
     const handleConnect = () => {
-      joinContestRoom(eventId);
+      onConnect?.(socket);
       runSync('reconnect');
     };
 
-    const events = [
-      'timer_paused',
-      'timer_resumed',
-      'round_status_change',
-      'swaps_published',
-      'submissions_locked',
-      'assignments_updated',
-      'evaluations_updated',
-      'contest_updated',
-    ];
+    if (socket.connected) {
+      onConnect?.(socket);
+    }
 
-    const handlers = events.map((evName) => {
+    const handlers = SYNC_EVENTS.map((evName) => {
       const fn = (payload) => runSync(evName, payload);
       socket.on(evName, fn);
       return [evName, fn];
@@ -79,7 +72,38 @@ export function useContestTimerSync(eventId, onSync, enabled = true) {
       for (const [evName, fn] of handlers) {
         socket.off(evName, fn);
       }
-      leaveContestRoom(eventId);
+      if (eventIdToLeave) {
+        leaveContestRoom(eventIdToLeave);
+      }
     };
-  }, [eventId, enabled]);
+  }, [enabled, eventIdToLeave]);
+}
+
+/**
+ * Keeps organizer and participant views synchronized in real time via Socket.IO
+ * contest rooms, tab-focus resync, and a low-frequency guarded fallback poll.
+ */
+export function useContestTimerSync(eventId, onSync, enabled = true) {
+  useSocketSyncCore(
+    {
+      enabled: Boolean(eventId && enabled),
+      eventIdToLeave: eventId,
+      onConnect: () => joinContestRoom(eventId),
+    },
+    onSync
+  );
+}
+
+/**
+ * Keeps Organizer Dashboard & My Contests synced via the organizer's private
+ * Socket.IO room (`user_<id>`), tab-focus resync, and guarded fallback polling.
+ */
+export function useOrganizerLiveSync(onSync, enabled = true) {
+  useSocketSyncCore(
+    {
+      enabled: Boolean(enabled),
+      onConnect: (socket) => socket.emit('join_personal'),
+    },
+    onSync
+  );
 }

@@ -39,7 +39,10 @@ async function getMyTask(req, res) {
 
     // Discover which languages actually have organizer-configured code blocks in this contest
     const langBlocksRes = await db.query(
-      `SELECT DISTINCT LOWER(language) as language FROM code_blocks WHERE event_id = $1`,
+      `SELECT DISTINCT LOWER(language) as language
+       FROM code_blocks
+       WHERE COALESCE(is_archived, FALSE) = FALSE
+         AND (event_id = $1 OR EXISTS (SELECT 1 FROM contest_code_blocks ccb WHERE ccb.event_id = $1 AND ccb.code_block_id = code_blocks.id))`,
       [eventId]
     );
     const configuredLangSet = new Set(langBlocksRes.rows.map((r) => r.language));
@@ -599,7 +602,12 @@ async function changeParticipantLanguage(req, res) {
     let targetBlock = null;
     if (curAssign?.problem_group_id) {
       const groupRes = await db.query(
-        `SELECT * FROM code_blocks WHERE event_id = $1 AND problem_group_id = $2 AND LOWER(language) = $3 LIMIT 1`,
+        `SELECT * FROM code_blocks
+         WHERE COALESCE(is_archived, FALSE) = FALSE
+           AND (event_id = $1 OR EXISTS (SELECT 1 FROM contest_code_blocks ccb WHERE ccb.event_id = $1 AND ccb.code_block_id = code_blocks.id))
+           AND problem_group_id = $2
+           AND LOWER(language) = $3
+         LIMIT 1`,
         [eventId, curAssign.problem_group_id, targetLang]
       );
       targetBlock = groupRes.rows[0] || null;
@@ -609,7 +617,11 @@ async function changeParticipantLanguage(req, res) {
     if (!targetBlock && curAssign?.title) {
       const baseTitle = curAssign.title.replace(/^(python|javascript|js|c\+\+|cpp|java|c)\s*:\s*/i, '').trim().toLowerCase();
       const candRes = await db.query(
-        `SELECT * FROM code_blocks WHERE event_id = $1 AND LOWER(language) = $2 ORDER BY created_at ASC`,
+        `SELECT * FROM code_blocks
+         WHERE COALESCE(is_archived, FALSE) = FALSE
+           AND (event_id = $1 OR EXISTS (SELECT 1 FROM contest_code_blocks ccb WHERE ccb.event_id = $1 AND ccb.code_block_id = code_blocks.id))
+           AND LOWER(language) = $2
+         ORDER BY created_at ASC`,
         [eventId, targetLang]
       );
       targetBlock = candRes.rows.find((b) => {
@@ -621,7 +633,11 @@ async function changeParticipantLanguage(req, res) {
     // 3. Any challenge in this contest matching targetLang
     if (!targetBlock) {
       const anyRes = await db.query(
-        `SELECT * FROM code_blocks WHERE event_id = $1 AND LOWER(language) = $2 ORDER BY created_at ASC LIMIT 1`,
+        `SELECT * FROM code_blocks
+         WHERE COALESCE(is_archived, FALSE) = FALSE
+           AND (event_id = $1 OR EXISTS (SELECT 1 FROM contest_code_blocks ccb WHERE ccb.event_id = $1 AND ccb.code_block_id = code_blocks.id))
+           AND LOWER(language) = $2
+         ORDER BY created_at ASC LIMIT 1`,
         [eventId, targetLang]
       );
       targetBlock = anyRes.rows[0] || null;

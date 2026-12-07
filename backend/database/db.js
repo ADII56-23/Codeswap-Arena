@@ -85,6 +85,16 @@ async function initDb() {
   // Ensure forward-compatible columns & tables exist on pre-existing databases
   try {
     await exec(`ALTER TABLE code_blocks ADD COLUMN IF NOT EXISTS problem_group_id UUID;`);
+    await exec(`ALTER TABLE code_blocks ADD COLUMN IF NOT EXISTS is_archived BOOLEAN DEFAULT FALSE;`);
+    await exec(`
+      CREATE TABLE IF NOT EXISTS contest_code_blocks (
+        id UUID PRIMARY KEY,
+        event_id UUID NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+        code_block_id UUID NOT NULL REFERENCES code_blocks(id) ON DELETE CASCADE,
+        added_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(event_id, code_block_id)
+      );
+    `);
     await exec(`
       CREATE TABLE IF NOT EXISTS students (
         id UUID PRIMARY KEY,

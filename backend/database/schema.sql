@@ -103,8 +103,17 @@ CREATE TABLE IF NOT EXISTS code_blocks (
     time_limit_ms INT DEFAULT 2000,
     memory_limit_kb INT DEFAULT 128000,
     marks INT DEFAULT 100,
+    is_archived BOOLEAN DEFAULT FALSE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS contest_code_blocks (
+    id UUID PRIMARY KEY,
+    event_id UUID NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    code_block_id UUID NOT NULL REFERENCES code_blocks(id) ON DELETE CASCADE,
+    added_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(event_id, code_block_id)
 );
 
 CREATE TABLE IF NOT EXISTS test_cases (

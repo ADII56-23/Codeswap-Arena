@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { roundApi, assignmentApi, codeBlockApi } from '../../services/api';
 import { formatRoundTitle, pickCurrentRound } from '../../utils/roundLabel';
 import Loading from '../../components/Loading';
+import { useContestTimerSync } from '../../hooks/useContestTimerSync';
 import { GitBranch, Sparkles, CheckCircle2, Lock, AlertCircle, Code2, X, Search, Send } from 'lucide-react';
 
 export default function ManualAssignments() {
@@ -44,7 +45,7 @@ export default function ManualAssignments() {
     loadRounds();
   }, [eventId]);
 
-  const fetchAssignments = async () => {
+  const fetchAssignments = useCallback(async () => {
     if (!selectedRoundId) return;
     try {
       const res = await assignmentApi.getAssignments(selectedRoundId);
@@ -55,11 +56,13 @@ export default function ManualAssignments() {
     } catch (err) {
       console.error('Failed to fetch assignments:', err);
     }
-  };
+  }, [selectedRoundId]);
 
   useEffect(() => {
     fetchAssignments();
-  }, [selectedRoundId]);
+  }, [fetchAssignments]);
+
+  useContestTimerSync(eventId, fetchAssignments, Boolean(eventId));
 
   const handleChallengeChange = async (participantId, codeBlockId) => {
     try {

@@ -185,7 +185,7 @@ async function getEventById(req, res) {
         o.full_name as organizer_name,
         o.email as organizer_email,
         (SELECT COUNT(*) FROM participants WHERE event_id = e.id AND status = 'active')::int as participant_count,
-        (SELECT COUNT(*) FROM code_blocks WHERE event_id = e.id)::int as code_block_count,
+        (SELECT COUNT(*) FROM code_blocks WHERE COALESCE(is_archived, FALSE) = FALSE AND (event_id = e.id OR EXISTS (SELECT 1 FROM contest_code_blocks ccb WHERE ccb.event_id = e.id AND ccb.code_block_id = code_blocks.id)))::int as code_block_count,
         (SELECT COUNT(*) FROM rounds WHERE event_id = e.id)::int as round_count,
         (SELECT COUNT(*) FROM organizer_members WHERE event_id = e.id)::int as co_organizer_count
        FROM events e

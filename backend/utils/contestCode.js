@@ -65,14 +65,19 @@ async function autoAssignForDirectJoin(eventId, participantId, preferredLanguage
   // Prefer challenge matching chosen language, then any challenge in the contest
   let blockRes = await db.query(
     `SELECT id FROM code_blocks
-     WHERE event_id = $1 AND LOWER(language) = LOWER($2)
+     WHERE COALESCE(is_archived, FALSE) = FALSE
+       AND (event_id = $1 OR EXISTS (SELECT 1 FROM contest_code_blocks ccb WHERE ccb.event_id = $1 AND ccb.code_block_id = code_blocks.id))
+       AND LOWER(language) = LOWER($2)
      ORDER BY created_at ASC`,
     [eventId, preferredLanguage || '']
   );
 
   if (blockRes.rows.length === 0) {
     blockRes = await db.query(
-      `SELECT id FROM code_blocks WHERE event_id = $1 ORDER BY created_at ASC`,
+      `SELECT id FROM code_blocks
+       WHERE COALESCE(is_archived, FALSE) = FALSE
+         AND (event_id = $1 OR EXISTS (SELECT 1 FROM contest_code_blocks ccb WHERE ccb.event_id = $1 AND ccb.code_block_id = code_blocks.id))
+       ORDER BY created_at ASC`,
       [eventId]
     );
   }

@@ -3,6 +3,7 @@ const { v4: uuidv4 } = require('uuid');
 const db = require('../database/db');
 const { success, error } = require('../utils/response');
 const { findEventByCode, insertParticipantWithUniqueCode } = require('../utils/contestCode');
+const { emitParticipantChange } = require('../socket/socketManager');
 
 // GET /api/public/contests
 async function getPublicContests(req, res) {
@@ -160,6 +161,8 @@ async function joinContest(req, res) {
       email: email ? email.trim() : null,
       accessCodeHash,
     });
+
+    emitParticipantChange(id, event.organizer_id, 'public_joined');
 
     return success(res, {
       participant_id: pId,
