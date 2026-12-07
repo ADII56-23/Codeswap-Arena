@@ -1,7 +1,7 @@
 const axios = require('axios');
 const config = require('../config/config');
 const { runInSandbox } = require('./sandboxRunner');
-const { prepareExecutableCode } = require('../utils/codeHarness');
+const { prepareExecutableCode, prepareJavaForJudge0, prepareJavaForWandbox } = require('../utils/codeHarness');
 
 // Default Judge0 CE language mapping
 const DEFAULT_LANGUAGE_MAP = {
@@ -58,10 +58,13 @@ async function getLanguageId(language) {
 
 async function runViaJudge0Endpoint({ url, headers = {}, language, sourceCode, stdin, timeLimitMs, engineLabel }) {
   const langId = await getLanguageId(language);
+  const finalSourceCode = String(language || '').toLowerCase() === 'java'
+    ? prepareJavaForJudge0(sourceCode)
+    : sourceCode;
   const submitResponse = await axios.post(
     `${url.replace(/\/$/, '')}/submissions?base64_encoded=false&wait=true`,
     {
-      source_code: sourceCode,
+      source_code: finalSourceCode,
       language_id: langId,
       stdin: stdin || '',
       cpu_time_limit: Math.max(2, Math.round(timeLimitMs / 1000)),
@@ -116,12 +119,16 @@ async function runViaWandbox({ language, sourceCode, stdin }) {
   const compiler = await getWandboxCompiler(language);
   if (!compiler) throw new Error(`No Wandbox compiler found for ${language}`);
 
+  const finalSourceCode = String(language || '').toLowerCase() === 'java'
+    ? prepareJavaForWandbox(sourceCode)
+    : sourceCode;
+
   const start = Date.now();
   const res = await axios.post(
     'https://wandbox.org/api/compile.json',
     {
       compiler,
-      code: sourceCode,
+      code: finalSourceCode,
       stdin: stdin || '',
     },
     { timeout: 15000 }

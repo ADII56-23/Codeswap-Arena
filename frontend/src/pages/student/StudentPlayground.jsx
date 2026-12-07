@@ -10,7 +10,7 @@ const PLAYGROUND_TEMPLATES = {
   python: `def two_sum(arr, target):\n    seen = {}\n    for i, num in enumerate(arr):\n        diff = target - num\n        if diff in seen:\n            return [seen[diff], i]\n        seen[num] = i\n    return []\n\nprint(two_sum([3, 2, 4], 6))\n`,
   javascript: `function solve(nums, target) {\n  const seen = new Map();\n  for (let i = 0; i < nums.length; i++) {\n    const diff = target - nums[i];\n    if (seen.has(diff)) return [seen.get(diff), i];\n    seen.set(nums[i], i);\n  }\n  return [];\n}\n\nconsole.log(JSON.stringify(solve([3, 2, 4], 6)));\n`,
   cpp: `#include <iostream>\nusing namespace std;\n\nint main() {\n    int a = 12, b = 30;\n    cout << "Sum: " << (a + b) << endl;\n    return 0;\n}\n`,
-  java: `public class Solution {\n    public static void main(String[] args) {\n        System.out.println("CodeSwap Playground Ready!");\n    }\n}\n`,
+  java: `public class Main {\n    public static void main(String[] args) {\n        System.out.println("CodeSwap Playground Ready!");\n    }\n}\n`,
   c: `#include <stdio.h>\n\nint main() {\n    printf("CodeSwap C Playground Ready!\\n");\n    return 0;\n}\n`,
 };
 

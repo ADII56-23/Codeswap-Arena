@@ -72,6 +72,47 @@ function prepareExecutableCode({ language, sourceCode = '', stdin = '' }) {
   return { sourceCode: code, stdin };
 }
 
+/**
+ * Normalizes Java submissions for Judge0-compatible runners that compile
+ * every file as `Main.java` and invoke `java Main`. Preserves existing
+ * line numbers and class references (e.g., `public class Solution`).
+ */
+function prepareJavaForJudge0(sourceCode) {
+  const code = String(sourceCode || '');
+  const hasPublicMain = /\bpublic\s+(?:final\s+|abstract\s+)?class\s+Main\b/.test(code);
+  const hasMainClass = /\bclass\s+Main\b/.test(code);
+  if (hasPublicMain || hasMainClass) {
+    return code;
+  }
+
+  // Only remove `public` from the outer top-level class declaration if not `Main`
+  let normalized = code.replace(
+    /\bpublic\s+((?:final\s+|abstract\s+)?class\s+(?!Main\b)[A-Za-z_]\w*)/,
+    '$1'
+  );
+
+  const mainClassMatch = normalized.match(/\bclass\s+([A-Za-z_]\w*)[\s\S]*?\bstatic\s+void\s+main\b/);
+  if (mainClassMatch && mainClassMatch[1] !== 'Main') {
+    const entryClass = mainClassMatch[1];
+    normalized += `\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        ${entryClass}.main(args);\n    }\n}\n`;
+  }
+
+  return normalized;
+}
+
+/**
+ * Normalizes Java submissions for Wandbox (`prog.java`), which rejects
+ * `public class <Name>` when `<Name>` != `prog`.
+ */
+function prepareJavaForWandbox(sourceCode) {
+  return String(sourceCode || '').replace(
+    /\bpublic\s+((?:final\s+|abstract\s+)?class\s+[A-Za-z_]\w*)/,
+    '$1'
+  );
+}
+
 module.exports = {
   prepareExecutableCode,
+  prepareJavaForJudge0,
+  prepareJavaForWandbox,
 };

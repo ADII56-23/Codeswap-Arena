@@ -20,7 +20,7 @@ const STARTER_TEMPLATES = {
   python: `def solution():\n    pass\n\nif __name__ == '__main__':\n    pass\n`,
   javascript: `const fs = require('fs');\n\nfunction solution(input) {\n    return '';\n}\n\nconst raw = fs.readFileSync(0, 'utf-8').trim();\nconsole.log(solution(raw));\n`,
   cpp: `#include <iostream>\n#include <string>\nusing namespace std;\n\nint main() {\n    string s;\n    getline(cin, s);\n    cout << s << endl;\n    return 0;\n}\n`,
-  java: `import java.util.Scanner;\n\npublic class Solution {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        if (sc.hasNextLine()) {\n            String s = sc.nextLine();\n            System.out.println(s);\n        }\n        sc.close();\n    }\n}\n`,
+  java: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        if (sc.hasNextLine()) {\n            String s = sc.nextLine();\n            System.out.println(s);\n        }\n        sc.close();\n    }\n}\n`,
   c: `#include <stdio.h>\n\nint main() {\n    char buf[1024];\n    if (fgets(buf, sizeof(buf), stdin) != NULL) {\n        printf("%s", buf);\n    }\n    return 0;\n}\n`,
 };
 
