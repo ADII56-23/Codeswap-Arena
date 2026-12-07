@@ -43,7 +43,8 @@ export default function StudentResults() {
 
   if (loading) return <Loading message="Calculating competition results..." />;
 
-  const totalAccumulatedScore = results.reduce((sum, r) => sum + parseFloat(r.total_score || 0), 0);
+  const totalPassedTests = results.reduce((sum, r) => sum + parseInt(r.test_cases_passed || 0, 10), 0);
+  const totalAllTests = results.reduce((sum, r) => sum + parseInt(r.total_test_cases || 0, 10), 0);
 
   return (
     <div className="p-6 sm:p-10 max-w-5xl mx-auto space-y-8">
@@ -54,7 +55,7 @@ export default function StudentResults() {
             Competition Results
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Performance & Standings
+            Test Case Summary &amp; Standings
           </h1>
           <p className="text-xs text-slate-300 mt-1">
             Participant: <span className="font-semibold text-white">{user?.display_name || user?.name}{user?.participant_code || user?.participantCode ? ` (${user?.participant_code || user?.participantCode})` : ''}</span>
@@ -62,31 +63,49 @@ export default function StudentResults() {
         </div>
 
         <div className="p-4 rounded-2xl bg-[#facc15]/15 border border-[#facc15]/30 text-center font-mono shrink-0">
-          <span className="text-[10px] text-[#fde047] uppercase tracking-wider block">Total Score</span>
-          <span className="text-3xl font-extrabold text-white block">{totalAccumulatedScore.toFixed(1)}</span>
+          <span className="text-[10px] text-[#fde047] uppercase tracking-wider block">Test Cases Passed</span>
+          <span className="text-3xl font-extrabold text-white block">
+            {totalPassedTests} / {totalAllTests}
+          </span>
         </div>
       </div>
 
       {/* Round-by-Round Result Cards */}
       <div className="space-y-4">
         <h2 className="text-lg font-bold text-white flex items-center gap-2">
-          <Award className="w-5 h-5 text-[#facc15]" /> Your Round Scores
+          <Award className="w-5 h-5 text-[#facc15]" /> Your Round Test Results
         </h2>
 
         {results.length === 0 ? (
           <div className="bg-[#121215] rounded-2xl border border-[#27272e] p-8 text-center text-zinc-500 text-xs">
-            No round results recorded yet. Scores will appear once evaluations are reviewed by the organizer.
+            No round results recorded yet. Test case results will appear once your debugging submission is evaluated.
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {results.map((r) => (
+            {results.map((r) => {
+              const passed = parseInt(r.test_cases_passed || 0, 10);
+              const total = parseInt(r.total_test_cases || 0, 10);
+              const statusText =
+                total > 0 && passed >= total
+                  ? 'Congrats!!'
+                  : passed > 0
+                  ? 'Partial Passed'
+                  : 'Oh no!!';
+              const statusColor =
+                total > 0 && passed >= total
+                  ? 'text-emerald-400'
+                  : passed > 0
+                  ? 'text-[#facc15]'
+                  : 'text-rose-400';
+
+              return (
               <div key={r.id} className="bg-[#121215] rounded-2xl border border-[#27272e] p-6 shadow-sm space-y-4">
                 <div className="flex items-center justify-between border-b border-[#1f1f24] pb-3">
                   <h3 className="font-bold text-white text-sm">
                     {formatRoundTitle(r)}
                   </h3>
-                  <span className="font-mono font-extrabold text-[#facc15] text-lg">
-                    {parseFloat(r.total_score || 0).toFixed(1)} / 100
+                  <span className={`font-extrabold text-sm ${statusColor}`}>
+                    {statusText} ({passed} / {total})
                   </span>
                 </div>
 
@@ -132,14 +151,15 @@ export default function StudentResults() {
                   </div>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
 
       {/* Contest Leaderboard */}
       <div className="space-y-4">
-        <Leaderboard entries={leaderboard} title="Contest Leaderboard Standings" isRound={false} />
+        <Leaderboard entries={leaderboard} title="Contest Leaderboard Standings" hideScore={true} />
       </div>
     </div>
   );

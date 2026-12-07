@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Trophy, Search, CheckCircle2 } from 'lucide-react';
 
-export default function Leaderboard({ entries = [], title = 'Contest Leaderboard' }) {
+export default function Leaderboard({ entries = [], title = 'Contest Leaderboard', hideScore = false }) {
   const [search, setSearch] = useState('');
 
   const filtered = entries.filter(
@@ -77,13 +77,13 @@ export default function Leaderboard({ entries = [], title = 'Contest Leaderboard
               <th className="py-3 px-4 text-center">Fixes / Unresolved</th>
               <th className="py-3 px-4 text-center">Tests Passed</th>
               <th className="py-3 px-4 text-center">Status</th>
-              <th className="py-3 px-4 text-right pr-6">Score</th>
+              {!hideScore && <th className="py-3 px-4 text-right pr-6">Score</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-[#1f1f24] text-sm">
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-12 text-center text-zinc-500 text-xs">
+                <td colSpan={hideScore ? 7 : 8} className="py-12 text-center text-zinc-500 text-xs">
                   No scores recorded yet. Results will appear once evaluations are processed.
                 </td>
               </tr>
@@ -144,11 +144,13 @@ export default function Leaderboard({ entries = [], title = 'Contest Leaderboard
                       </span>
                     )}
                   </td>
-                  <td className="py-3.5 px-4 text-right pr-6">
-                    <span className="font-mono font-extrabold text-base text-[#facc15]">
-                      {parseFloat(row.total_score || 0).toFixed(1)}
-                    </span>
-                  </td>
+                  {!hideScore && (
+                    <td className="py-3.5 px-4 text-right pr-6">
+                      <span className="font-mono font-extrabold text-base text-[#facc15]">
+                        {parseFloat(row.total_score || 0).toFixed(1)}
+                      </span>
+                    </td>
+                  )}
                 </tr>
               ))
             )}

@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { studentApi } from '../../services/api';
 import Timer from '../../components/Timer';
 import Loading from '../../components/Loading';
+import TestCaseOutcomeBanner from '../../components/TestCaseOutcomeBanner';
 import { useContestTimerSync } from '../../hooks/useContestTimerSync';
 import { formatRoundTitle } from '../../utils/roundLabel';
 import {
@@ -366,63 +367,83 @@ export default function StudentDashboard() {
         )}
 
         {phase === 'debugging' && (
-          <div className="p-6 rounded-2xl bg-emerald-950/30 border border-emerald-500/25 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 text-emerald-200 font-bold text-base">
-                <ShieldCheck className="w-5 h-5 text-emerald-400" /> Stage 3: Peer Code Debugging
-              </div>
-              <p className="text-xs text-emerald-300 max-w-xl leading-relaxed">
-                You have received an anonymous buggy code submission from a fellow competitor. Open the Debugging IDE to inspect, fix, and submit your solution!
-              </p>
-              {taskData?.task && (
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200 font-mono text-[11px] font-bold uppercase">
-                    {taskData.task.language}
-                  </span>
-                  <span className="text-xs font-bold text-white">{taskData.task.title}</span>
-                  {taskData.task.inserted_errors_count > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-[#facc15]/15 text-[#facc15] border border-[#facc15]/30 text-[11px] font-bold">
-                      {taskData.task.inserted_errors_count} Inserted Change(s)
+          <div className="space-y-4">
+            <div className="p-6 rounded-2xl bg-emerald-950/30 border border-emerald-500/25 flex flex-col md:flex-row md:items-center justify-between gap-6">
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-emerald-200 font-bold text-base">
+                  <ShieldCheck className="w-5 h-5 text-emerald-400" /> Stage 3: Peer Code Debugging
+                </div>
+                <p className="text-xs text-emerald-300 max-w-xl leading-relaxed">
+                  You have received an anonymous buggy code submission from a fellow competitor. Open the Debugging IDE to inspect, fix, and submit your solution!
+                </p>
+                {taskData?.task && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200 font-mono text-[11px] font-bold uppercase">
+                      {taskData.task.language}
                     </span>
-                  )}
-                </div>
-              )}
-              {existingSubmission && (
-                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 mt-1 bg-[#121215] px-2.5 py-1 rounded-lg border border-emerald-500/30">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Debugging solution submitted!
-                </div>
-              )}
+                    <span className="text-xs font-bold text-white">{taskData.task.title}</span>
+                    {taskData.task.inserted_errors_count > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#facc15]/15 text-[#facc15] border border-[#facc15]/30 text-[11px] font-bold">
+                        {taskData.task.inserted_errors_count} Inserted Change(s)
+                      </span>
+                    )}
+                  </div>
+                )}
+                {existingSubmission && (
+                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 mt-1 bg-[#121215] px-2.5 py-1 rounded-lg border border-emerald-500/30">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Debugging solution submitted!
+                  </div>
+                )}
+              </div>
+
+              <Link
+                to="/student/debug"
+                className="px-6 py-3 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold font-semibold text-xs shadow-md shadow-[#facc15]/15 flex items-center justify-center gap-2 shrink-0 transition-all"
+              >
+                {existingSubmission ? 'Inspect Debug Solution' : 'Open Swapped Code in Debugging IDE'} <ArrowRight className="w-4 h-4" />
+              </Link>
             </div>
 
-            <Link
-              to="/student/debug"
-              className="px-6 py-3 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold font-semibold text-xs shadow-md shadow-[#facc15]/15 flex items-center justify-center gap-2 shrink-0 transition-all"
-            >
-              {existingSubmission ? 'Inspect Debug Solution' : 'Open Swapped Code in Debugging IDE'} <ArrowRight className="w-4 h-4" />
-            </Link>
+            {existingSubmission && existingSubmission.total_test_cases !== undefined && existingSubmission.total_test_cases !== null && (
+              <TestCaseOutcomeBanner
+                testCasesPassed={existingSubmission.test_cases_passed}
+                totalTestCases={existingSubmission.total_test_cases}
+                timeTakenSeconds={existingSubmission.time_taken_seconds}
+              />
+            )}
           </div>
         )}
 
         {(phase === 'evaluation' || phase === 'results' || phase === 'completed' || phase === 'eliminated' || phase === 'idle') && (
-          <div className="p-6 rounded-2xl bg-[#141418] border border-[#27272e] flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div>
-              <div className="flex items-center gap-2 text-white font-bold text-base">
-                <Trophy className="w-5 h-5 text-[#facc15]" />{' '}
-                {phase === 'eliminated' ? 'Tournament Round Concluded' : 'Stage 4: Evaluations & Standings'}
-              </div>
-              <p className="text-xs text-zinc-300 mt-1 max-w-xl">
-                {phase === 'eliminated'
-                  ? taskData?.message
-                  : 'Debugging submissions are evaluated by completion speed, unresolved errors, hidden test cases, and organizer verification.'}
-              </p>
-            </div>
+          <div className="space-y-4">
+            {existingSubmission && existingSubmission.total_test_cases !== undefined && existingSubmission.total_test_cases !== null && (
+              <TestCaseOutcomeBanner
+                testCasesPassed={existingSubmission.test_cases_passed}
+                totalTestCases={existingSubmission.total_test_cases}
+                timeTakenSeconds={existingSubmission.time_taken_seconds}
+              />
+            )}
 
-            <Link
-              to="/student/results"
-              className="px-6 py-3 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold font-semibold text-xs shadow-md shadow-[#facc15]/15 flex items-center justify-center gap-2 shrink-0 transition-all"
-            >
-              View Results & Leaderboard <ArrowRight className="w-4 h-4" />
-            </Link>
+            <div className="p-6 rounded-2xl bg-[#141418] border border-[#27272e] flex flex-col md:flex-row md:items-center justify-between gap-6">
+              <div>
+                <div className="flex items-center gap-2 text-white font-bold text-base">
+                  <Trophy className="w-5 h-5 text-[#facc15]" />{' '}
+                  {phase === 'eliminated' ? 'Tournament Round Concluded' : 'Stage 4: Debugging Completed'}
+                </div>
+                <p className="text-xs text-zinc-300 mt-1 max-w-xl">
+                  {phase === 'eliminated'
+                    ? taskData?.message
+                    : 'Your test case pass results are shown above. Check the leaderboard standings for organizer announcements.'}
+                </p>
+              </div>
+
+              <Link
+                to="/student/results"
+                className="px-6 py-3 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-black font-bold font-semibold text-xs shadow-md shadow-[#facc15]/15 flex items-center justify-center gap-2 shrink-0 transition-all"
+              >
+                View Standings <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
           </div>
         )}
       </div>

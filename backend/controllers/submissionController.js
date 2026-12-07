@@ -258,10 +258,41 @@ const fetchAssignedBugIntroTask = async (roundId, participantId) => {
     }
 
     // Phase D: Evaluation, Results, Completed
+    const phaseDSubRes = await db.query(
+      `SELECT ds.id, ds.round_id, ds.time_taken_seconds, ds.submission_time,
+              ev.test_cases_passed, ev.total_test_cases, ev.correct_fixes_count, ev.unresolved_errors_count, ev.is_fully_fixed
+       FROM debug_submissions ds
+       LEFT JOIN evaluations ev ON ev.debug_submission_id = ds.id
+       WHERE ds.round_id = $1 AND ds.recipient_participant_id = $2`,
+      [round.id, participantId]
+    );
+
+    let existingSubmission = phaseDSubRes.rows[0] || null;
+    if (!existingSubmission) {
+      // Fallback total test cases count if student had a swap assignment but didn't submit before round ended
+      const fallbackTcRes = await db.query(
+        `SELECT COUNT(tc.id)::int as total_test_cases
+         FROM swap_assignments sa
+         JOIN modification_submissions ms ON sa.modification_submission_id = ms.id
+         JOIN test_cases tc ON tc.code_block_id = ms.code_block_id
+         WHERE sa.round_id = $1 AND sa.recipient_participant_id = $2`,
+        [round.id, participantId]
+      );
+      if ((fallbackTcRes.rows[0]?.total_test_cases || 0) > 0) {
+        existingSubmission = {
+          test_cases_passed: 0,
+          total_test_cases: fallbackTcRes.rows[0].total_test_cases,
+          is_fully_fixed: false,
+          time_taken_seconds: 0,
+        };
+      }
+    }
+
     return success(res, {
       phase: round.status,
       round: roundWithTimer,
       participantMeta,
+      existingSubmission,
       message: `Round is currently in ${round.status} phase.`
     });
   } catch (err) {

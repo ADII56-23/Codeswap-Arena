@@ -6,6 +6,7 @@ import CodeEditor from '../../components/CodeEditor';
 import OutputPanel from '../../components/OutputPanel';
 import Timer from '../../components/Timer';
 import Loading from '../../components/Loading';
+import TestCaseOutcomeBanner from '../../components/TestCaseOutcomeBanner';
 import { useContestTimerSync } from '../../hooks/useContestTimerSync';
 import { useCodeExecution } from '../../hooks/useCodeExecution';
 import {
@@ -87,6 +88,23 @@ export default function DebugWorkspace() {
     }
     loadTask();
   }, []);
+
+  useEffect(() => {
+    const sub = taskData?.existingSubmission;
+    if (sub && sub.total_test_cases !== undefined && sub.total_test_cases !== null) {
+      setEvalResult({
+        testCasesPassed: Number(sub.test_cases_passed ?? 0),
+        totalTestCases: Number(sub.total_test_cases ?? 0),
+        isFullyFixed: Boolean(sub.is_fully_fixed),
+        timeTakenSeconds: Number(sub.time_taken_seconds ?? 0),
+      });
+    }
+  }, [
+    taskData?.existingSubmission?.test_cases_passed,
+    taskData?.existingSubmission?.total_test_cases,
+    taskData?.existingSubmission?.is_fully_fixed,
+    taskData?.existingSubmission?.time_taken_seconds,
+  ]);
 
   useEffect(() => {
     const swapId = taskData?.task?.swap_assignment_id;
@@ -253,6 +271,32 @@ export default function DebugWorkspace() {
         </div>
       );
     }
+    if (taskData?.phase === 'evaluation' || taskData?.phase === 'results' || taskData?.phase === 'completed') {
+      const sub = taskData?.existingSubmission;
+      return (
+        <div className="p-6 max-w-2xl mx-auto my-12 bg-[#121215] rounded-3xl border border-[#27272e] space-y-5">
+          <div className="text-center">
+            <ShieldCheck className="w-10 h-10 text-[#facc15] mx-auto mb-2" />
+            <h2 className="text-lg font-bold text-white">Debugging Stage Concluded</h2>
+            <p className="text-xs text-zinc-400 mt-1">
+              {taskData?.message || 'Here is your test case result summary for this round.'}
+            </p>
+          </div>
+          {sub && sub.total_test_cases !== undefined && sub.total_test_cases !== null && (
+            <TestCaseOutcomeBanner
+              testCasesPassed={sub.test_cases_passed}
+              totalTestCases={sub.total_test_cases}
+              timeTakenSeconds={sub.time_taken_seconds}
+            />
+          )}
+          <div className="text-center pt-1">
+            <Link to="/student/dashboard" className="inline-block px-5 py-2.5 rounded-xl bg-[#facc15] text-black text-xs font-bold">
+              Return to Dashboard
+            </Link>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="p-8 text-center max-w-md mx-auto my-12 bg-[#121215] rounded-3xl border border-[#27272e]">
         <ShieldCheck className="w-10 h-10 text-zinc-500 mx-auto mb-3" />
@@ -361,29 +405,12 @@ export default function DebugWorkspace() {
       )}
 
       {evalResult && (
-        <div className={`p-4 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-4 ${
-          evalResult.isFullyFixed ? 'bg-emerald-950/40 border-emerald-500/30 text-emerald-200' : 'bg-[#facc15]/10 border-[#facc15]/30 text-zinc-200'
-        }`}>
-          <div className="flex items-center gap-2 font-bold">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-            <span>
-              {evalResult.isFullyFixed
-                ? 'All Tests Passed — 0 Unresolved Errors!'
-                : `Submitted (${evalResult.testCasesPassed}/${evalResult.totalTestCases} tests passed • ${evalResult.unresolvedErrorsCount} unresolved error(s))`}
-            </span>
-          </div>
-          <div className="font-mono text-xs flex flex-wrap items-center gap-4">
-            <span>Errors Fixed: <strong>{evalResult.correctFixesCount} / {evalResult.totalInsertedErrors}</strong></span>
-            <span>Score: <strong className="text-[#facc15]">{evalResult.totalScore ?? evalResult.automatedScore ?? 0} / 100</strong></span>
-            {evalResult.hiddenTotalCount > 0 && (
-              <span>Hidden: <strong>{evalResult.hiddenPassedCount}/{evalResult.hiddenTotalCount}</strong> ({evalResult.hiddenScore} pts)</span>
-            )}
-            {evalResult.shownTotalCount > 0 && (
-              <span>Shown: <strong>{evalResult.shownPassedCount}/{evalResult.shownTotalCount}</strong> ({evalResult.shownScore} pts)</span>
-            )}
-            <span>Time Taken: <strong>{Math.floor((evalResult.timeTakenSeconds || 0) / 60)}m {(evalResult.timeTakenSeconds || 0) % 60}s</strong></span>
-          </div>
-        </div>
+        <TestCaseOutcomeBanner
+          testCasesPassed={evalResult.testCasesPassed}
+          totalTestCases={evalResult.totalTestCases}
+          timeTakenSeconds={evalResult.timeTakenSeconds}
+          timedOut={timedOutSubmitted}
+        />
       )}
 
       {/* Main 2-Column Responsive Workspace */}
@@ -479,7 +506,7 @@ export default function DebugWorkspace() {
           {/* Bug Explanation Input Box */}
           <div className="bg-[#121215] rounded-2xl border border-[#27272e] p-4 shadow-sm">
             <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1">
-              Debugging Notes (Optional — Scored 60 pts Hidden Tests + 40 pts Shown Outputs)
+              Debugging Notes (Optional)
             </label>
             <textarea
               rows={3}

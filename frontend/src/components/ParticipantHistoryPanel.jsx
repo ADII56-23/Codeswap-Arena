@@ -159,20 +159,39 @@ export default function ParticipantHistoryPanel({ teamIdFallback = '', displayNa
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 shrink-0">
-                  <div className="px-3.5 py-2 rounded-xl bg-[#121215] border border-[#27272e] text-right min-w-[82px]">
-                    <span className="text-[10px] text-zinc-500 uppercase block">Score</span>
-                    <span className="font-mono text-sm font-extrabold text-[#facc15]">
-                      {item.total_score !== null && item.total_score !== undefined
-                        ? `${parseFloat(item.total_score).toFixed(1)} / 100`
-                        : 'Pending'}
-                    </span>
-                  </div>
+                  {item.total_test_cases > 0 ? (
+                    <>
+                      <div className="px-3.5 py-2 rounded-xl bg-[#121215] border border-[#27272e] text-right min-w-[100px]">
+                        <span className="text-[10px] text-zinc-500 uppercase block">Outcome</span>
+                        <span
+                          className={`font-sans text-xs font-extrabold ${
+                            item.test_cases_passed >= item.total_test_cases
+                              ? 'text-emerald-400'
+                              : item.test_cases_passed > 0
+                              ? 'text-[#facc15]'
+                              : 'text-rose-400'
+                          }`}
+                        >
+                          {item.test_cases_passed >= item.total_test_cases
+                            ? 'Congrats!!'
+                            : item.test_cases_passed > 0
+                            ? 'Partial Passed'
+                            : 'Oh no!!'}
+                        </span>
+                      </div>
 
-                  {item.total_test_cases > 0 && (
-                    <div className="px-3.5 py-2 rounded-xl bg-[#121215] border border-[#27272e] text-right">
-                      <span className="text-[10px] text-zinc-500 uppercase block">Tests</span>
-                      <span className="font-mono text-xs font-bold text-emerald-400">
-                        {item.test_cases_passed}/{item.total_test_cases}
+                      <div className="px-3.5 py-2 rounded-xl bg-[#121215] border border-[#27272e] text-right">
+                        <span className="text-[10px] text-zinc-500 uppercase block">Tests Passed</span>
+                        <span className="font-mono text-xs font-bold text-white">
+                          {item.test_cases_passed}/{item.total_test_cases}
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="px-3.5 py-2 rounded-xl bg-[#121215] border border-[#27272e] text-right min-w-[82px]">
+                      <span className="text-[10px] text-zinc-500 uppercase block">Status</span>
+                      <span className="font-mono text-xs font-bold text-zinc-300">
+                        {stageLabel}
                       </span>
                     </div>
                   )}
