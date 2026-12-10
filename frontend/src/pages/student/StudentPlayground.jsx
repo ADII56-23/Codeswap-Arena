@@ -83,16 +83,17 @@ export default function StudentPlayground() {
         isDraggingTerminal ? 'select-none' : ''
       }`}
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 shrink-0 pb-1">
+      {/* Compact Header (hidden when minimalist mode preferred) */}
+      {/* <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 shrink-0 pb-1">
         <div>
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#facc15] flex items-center gap-1.5">
-            <Terminal className="w-3.5 h-4.5" /> Code Playground
+            <Terminal className="w-3.5 h-3.5" /> Code Playground
           </span>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            {/* <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">Code Playground</h1> */}
+            <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">Code Playground</h1>
           </div>
         </div>
-      </div>
+      </div> */}
 
       <div className="lg:flex-1 lg:min-h-[180px]">
         <CodeEditor

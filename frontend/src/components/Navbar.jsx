@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Code2, KeyRound, LogOut, Compass, Trophy, Menu, X } from 'lucide-react';
+import { Code2, KeyRound, LogOut, Compass, Trophy, Menu, X, ChevronRight } from 'lucide-react';
 import { UserAvatar } from './AvatarLibrary';
 
 export default function Navbar() {
@@ -37,6 +37,13 @@ export default function Navbar() {
     if (user?.role === 'organizer') return '/organizer/dashboard';
     if (user?.role === 'participant' || user?.role === 'student') return '/student/dashboard';
     if (user?.role === 'admin') return '/admin/dashboard';
+    return '/';
+  };
+
+  const getProfileLink = () => {
+    if (user?.role === 'organizer') return '/organizer/profile';
+    if (user?.role === 'participant' || user?.role === 'student') return '/student/profile';
+    if (user?.role === 'admin') return '/admin/settings';
     return '/';
   };
 
@@ -122,16 +129,27 @@ export default function Navbar() {
                   <UserAvatar avatarId={user?.avatar} name={displayName} size="sm" className="w-full h-full" />
                 </button>
 
-                {/* Minimal Account Popover (Name revealed on click + Sign Out) */}
+                {/* Minimal Account Popover (Clickable name -> Profile + Sign Out) */}
                 {dropdownOpen && (
                   <div className="absolute right-0 mt-2 w-60 rounded-2xl bg-[#121215] border border-[#27272e] shadow-2xl py-1.5 text-zinc-200 z-50">
-                    <div className="px-4 py-2.5 border-b border-[#1f1f24] space-y-1">
-                      <p className="text-[11px] text-zinc-500">Signed in as</p>
-                      <p className="text-sm font-bold truncate text-white">{displayName}</p>
+                    <Link
+                      to={getProfileLink()}
+                      onClick={() => setDropdownOpen(false)}
+                      className="block px-4 py-2.5 border-b border-[#1f1f24] hover:bg-[#18181c] transition-colors group space-y-1"
+                    >
+                      <div className="flex items-center justify-between">
+                        <p className="text-[11px] text-zinc-500">Signed in as</p>
+                        <span className="text-[10px] font-semibold text-[#facc15] opacity-80 group-hover:opacity-100 inline-flex items-center gap-0.5">
+                          Profile <ChevronRight className="w-3 h-3" />
+                        </span>
+                      </div>
+                      <p className="text-sm font-bold truncate text-white group-hover:text-[#facc15] transition-colors">
+                        {displayName}
+                      </p>
                       <span className="inline-block text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-[#facc15]/15 text-[#facc15] border border-[#facc15]/30">
                         {user?.role}
                       </span>
-                    </div>
+                    </Link>
 
                     {!inPortal && (
                       <Link
