@@ -76,7 +76,15 @@ async function getEventLeaderboard(req, res) {
     if (eventRes.rows.length === 0) return error(res, 'Contest not found.', 404);
     const contest = eventRes.rows[0];
 
-    // Aggregate overall scores across all completed rounds
+    const roundsCountRes = await db.query(
+      `SELECT COUNT(*)::int AS total_rounds FROM rounds WHERE event_id = $1`,
+      [id]
+    );
+    const totalRounds = Math.max(parseInt(roundsCountRes.rows[0]?.total_rounds || 1, 10), 1);
+
+    // Aggregate overall scores across all rounds in the contest:
+    // Each round is worth 100 points calculated strictly from (test_cases_passed / total_test_cases) * 100.
+    // Overall contest score is normalized out of 100 by dividing the sum of round scores by totalRounds.
     const result = await db.query(
       `SELECT 
         p.id as participant_id,
@@ -84,10 +92,36 @@ async function getEventLeaderboard(req, res) {
         p.display_name,
         p.preferred_language,
         p.is_eliminated,
+        COALESCE(
+          ROUND(
+            SUM(
+              CASE
+                WHEN COALESCE(ev.total_test_cases, 0) > 0
+                THEN (COALESCE(ev.test_cases_passed, 0)::numeric / ev.total_test_cases::numeric) * 100.0
+                ELSE 0.0
+              END
+            ),
+            2
+          ),
+          0
+        )::numeric as round_points_sum,
+        COALESCE(
+          ROUND(
+            SUM(
+              CASE
+                WHEN COALESCE(ev.total_test_cases, 0) > 0
+                THEN (COALESCE(ev.test_cases_passed, 0)::numeric / ev.total_test_cases::numeric) * 100.0
+                ELSE 0.0
+              END
+            ) / $2::numeric,
+            2
+          ),
+          0
+        )::numeric as total_score,
         COALESCE(SUM(ev.automated_score), 0)::numeric as total_auto_score,
         COALESCE(SUM(ev.organizer_score), 0)::numeric as total_manual_score,
-        COALESCE(SUM(ev.total_score), 0)::numeric as total_score,
         COALESCE(SUM(ev.test_cases_passed), 0)::int as total_tests_passed,
+        COALESCE(SUM(ev.total_test_cases), 0)::int as total_test_cases,
         COALESCE(SUM(ev.correct_fixes_count), 0)::int as correct_fixes_count,
         COALESCE(SUM(ev.unresolved_errors_count), 0)::int as unresolved_errors_count,
         COALESCE(SUM(ev.time_taken_seconds), 0)::int as time_taken_seconds,
@@ -100,20 +134,24 @@ async function getEventLeaderboard(req, res) {
        GROUP BY p.id, p.participant_code, p.display_name, p.preferred_language, p.is_eliminated
        ORDER BY 
          COALESCE(p.is_eliminated, FALSE) ASC,
-         correct_fixes_count DESC,
          total_score DESC,
+         total_tests_passed DESC,
+         correct_fixes_count DESC,
          unresolved_errors_count ASC,
          time_taken_seconds ASC`,
-      [id]
+      [id, totalRounds]
     );
 
     const leaderboard = result.rows.map((row, index) => ({
       rank: index + 1,
+      total_rounds: totalRounds,
+      max_possible_points: totalRounds * 100,
       ...row
     }));
 
     return success(res, {
       contest,
+      total_rounds: totalRounds,
       leaderboard
     });
   } catch (err) {

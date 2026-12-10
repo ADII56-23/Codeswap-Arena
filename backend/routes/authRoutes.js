@@ -11,6 +11,7 @@ router.post('/student/join-contest', authenticate, authController.joinContestAsS
 router.post('/student/switch-contest', authenticate, authController.switchStudentContest);
 router.get('/student/contests', authenticate, authController.getStudentContests);
 router.patch('/student/profile', authenticate, authController.updateStudentProfile);
+router.patch('/organizer/profile', authenticate, authController.updateOrganizerProfile);
 router.post('/participant/login', authController.loginParticipant);
 router.post('/participant/direct-enter', authController.directEnterParticipant);
 router.post('/admin/login', authController.loginAdmin);

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { User, Building, Code2, Save, CheckCircle2, AlertCircle, Mail } from 'lucide-react';
+import { UserAvatar, AvatarPickerModal } from '../../components/AvatarLibrary';
+import { User, Building, Code2, Save, CheckCircle2, AlertCircle, Mail, Camera } from 'lucide-react';
 
 const LANGUAGES = ['python', 'javascript', 'cpp', 'java', 'c'];
 
@@ -12,9 +13,25 @@ export default function StudentProfile() {
   const [institution, setInstitution] = useState(user?.institution || '');
   const [preferredLanguage, setPreferredLanguage] = useState(user?.preferred_language || 'python');
   const [bio, setBio] = useState(user?.bio || '');
+  const [avatar, setAvatar] = useState(user?.avatar || '');
+  const [avatarModalOpen, setAvatarModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+
+  const handleSelectAvatar = async (nextAvatar) => {
+    setAvatar(nextAvatar);
+    setAvatarModalOpen(false);
+    if (!isStudent) return;
+    setSavedMsg('');
+    setErrorMsg('');
+    try {
+      await updateStudentProfile({ avatar: nextAvatar });
+      setSavedMsg(nextAvatar ? 'Profile avatar updated!' : 'Profile avatar reset to initial.');
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to save avatar.');
+    }
+  };
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -28,6 +45,7 @@ export default function StudentProfile() {
         institution: institution.trim(),
         preferred_language: preferredLanguage,
         bio: bio.trim(),
+        avatar,
       });
       setSavedMsg('Student profile updated successfully.');
     } catch (err) {
@@ -74,6 +92,39 @@ export default function StudentProfile() {
         </div>
       ) : (
         <form onSubmit={handleSave} className="bg-[#121215] rounded-3xl border border-[#27272e] p-6 sm:p-8 space-y-5">
+          {/* Clickable Profile Logo / Avatar */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 pb-5 border-b border-[#1f1f24]">
+            <button
+              type="button"
+              onClick={() => setAvatarModalOpen(true)}
+              className="relative group self-start rounded-full focus:outline-none"
+              title="Click to choose avatar"
+            >
+              <UserAvatar
+                avatarId={avatar}
+                name={fullName || user?.name}
+                size="lg"
+                className="ring-2 ring-[#facc15]/40 group-hover:ring-[#facc15] transition-all"
+              />
+              <span className="absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full bg-[#facc15] text-black flex items-center justify-center shadow-md border-2 border-[#121215] group-hover:scale-105 transition-transform">
+                <Camera className="w-3.5 h-3.5" />
+              </span>
+            </button>
+            <div>
+              <h2 className="text-sm font-bold text-white">{fullName || user?.name || 'Student'}</h2>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Click your profile logo to pick a gaming or Pokémon avatar.
+              </p>
+              <button
+                type="button"
+                onClick={() => setAvatarModalOpen(true)}
+                className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#18181c] hover:bg-[#222229] border border-[#27272e] text-[11px] font-semibold text-[#facc15] transition-colors"
+              >
+                <Camera className="w-3 h-3" /> Choose Avatar
+              </button>
+            </div>
+          </div>
+
           {savedMsg && (
             <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -179,6 +230,14 @@ export default function StudentProfile() {
           </button>
         </form>
       )}
+
+      <AvatarPickerModal
+        open={avatarModalOpen}
+        currentAvatar={avatar}
+        onSelect={handleSelectAvatar}
+        onClose={() => setAvatarModalOpen(false)}
+        title="Choose Student Avatar"
+      />
     </div>
   );
 }

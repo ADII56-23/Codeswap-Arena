@@ -14,6 +14,9 @@ export default function OutputPanel({
   onCustomInputChange,
   isRunning = false,
   onRun,
+  fillHeight = false,
+  compact = false,
+  bodyHeight = null,
 }) {
   const [activeTab, setActiveTab] = useState('output');
 
@@ -55,9 +58,9 @@ export default function OutputPanel({
   }
 
   return (
-    <div className="flex flex-col rounded-xl overflow-hidden border border-[#27272e] bg-[#121215] shadow-xl text-zinc-200">
+    <div className={`flex flex-col rounded-xl overflow-hidden border border-[#27272e] bg-[#121215] shadow-xl text-zinc-200 ${fillHeight ? 'lg:h-full lg:min-h-0' : ''}`}>
       {/* Header with Tabs and Actions */}
-      <div className="flex items-center justify-between px-3 py-2 bg-[#0e0e11] border-b border-[#1f1f24]">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#0e0e11] border-b border-[#1f1f24]">
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -119,7 +122,18 @@ export default function OutputPanel({
       </div>
 
       {/* Body Content */}
-      <div className="p-3.5 min-h-[160px] max-h-[260px] overflow-y-auto font-mono text-xs dark-scrollbar bg-[#0a0a0b]/70">
+      <div
+        style={bodyHeight ? { height: `${bodyHeight}px` } : undefined}
+        className={`p-3.5 overflow-y-auto font-mono text-xs dark-scrollbar bg-[#0a0a0b]/70 ${
+          bodyHeight
+            ? ''
+            : compact
+            ? 'min-h-[130px] max-h-[185px]'
+            : fillHeight
+            ? 'min-h-[180px] max-h-[260px] lg:max-h-none lg:flex-1 lg:min-h-0'
+            : 'min-h-[160px] max-h-[260px]'
+        }`}
+      >
         {activeTab === 'output' && (
           <div className="space-y-2.5">
             {isRunning ? (
@@ -176,7 +190,7 @@ export default function OutputPanel({
               value={customInput}
               onChange={(e) => onCustomInputChange && onCustomInputChange(e.target.value)}
               placeholder="Enter test inputs to supply to your program's stdin..."
-              rows={4}
+              rows={compact ? 3 : 4}
               className="w-full bg-[#0a0a0b] border border-[#27272e] rounded-lg p-2.5 text-zinc-200 text-xs font-mono focus:outline-none focus:border-[#facc15] resize-none"
             />
           </div>

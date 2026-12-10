@@ -1,19 +1,70 @@
-const { v4: uuidv4 } = require('uuid');
 const db = require('../database/db');
 const { success, error } = require('../utils/response');
 const { validateSwapMappings, generateDerangementDraft, publishSwaps } = require('../services/swapEngine');
 const { emitToContest } = require('../socket/socketManager');
 
+async function loadSwapRoundContext(roundId) {
+  const roundRes = await db.query(
+    `SELECT id, event_id, round_number, round_name, max_errors, status FROM rounds WHERE id = $1`,
+    [roundId]
+  );
+  if (roundRes.rows.length === 0) return null;
+  const round = roundRes.rows[0];
+
+  const partsRes = await db.query(
+    `SELECT
+      p.id as participant_id,
+      p.participant_code,
+      p.display_name,
+      LOWER(COALESCE(cb.language, p.preferred_language, 'python')) as language
+     FROM participants p
+     LEFT JOIN code_assignments ca ON ca.round_id = $1 AND ca.participant_id = p.id
+     LEFT JOIN code_blocks cb ON ca.code_block_id = cb.id
+     WHERE p.event_id = $2 AND p.status = 'active' AND COALESCE(p.is_eliminated, FALSE) = FALSE
+     ORDER BY p.participant_code ASC`,
+    [roundId, round.event_id]
+  );
+
+  const subsRes = await db.query(
+    `SELECT
+      ms.id as modification_submission_id,
+      ms.participant_id as sender_participant_id,
+      LOWER(cb.language) as language
+     FROM modification_submissions ms
+     JOIN code_blocks cb ON ms.code_block_id = cb.id
+     WHERE ms.round_id = $1`,
+    [roundId]
+  );
+
+  const participantLanguageMap = {};
+  for (const p of partsRes.rows) {
+    participantLanguageMap[p.participant_id] = String(p.language || 'python').toLowerCase();
+  }
+
+  const submissionLanguageMap = {};
+  for (const s of subsRes.rows) {
+    submissionLanguageMap[s.sender_participant_id] = String(s.language || 'python').toLowerCase();
+  }
+
+  return {
+    round,
+    eligibleRecipients: partsRes.rows,
+    eligibleIds: partsRes.rows.map((r) => r.participant_id),
+    submittedIds: subsRes.rows.map((r) => r.sender_participant_id),
+    participantLanguageMap,
+    submissionLanguageMap,
+  };
+}
+
 // GET /api/rounds/:id/swaps (Organizer Swap Manager View)
 async function getRoundSwaps(req, res) {
   try {
     const { id } = req.params;
+    const ctx = await loadSwapRoundContext(id);
+    if (!ctx) return error(res, 'Round not found.', 404);
+    const { round, eligibleRecipients } = ctx;
 
-    const roundRes = await db.query(`SELECT event_id, status FROM rounds WHERE id = $1`, [id]);
-    if (roundRes.rows.length === 0) return error(res, 'Round not found.', 404);
-    const round = roundRes.rows[0];
-
-    // 1. Fetch all bug submissions for this round with sender details
+    // 1. Fetch all bug submissions for this round with sender & swap details
     const subsRes = await db.query(
       `SELECT 
         ms.id as modification_submission_id,
@@ -22,7 +73,7 @@ async function getRoundSwaps(req, res) {
         p.display_name as sender_display_name,
         cb.id as code_block_id,
         cb.title as challenge_title,
-        cb.language,
+        LOWER(cb.language) as language,
         cb.difficulty,
         ms.submission_time,
         sa.id as swap_assignment_id,
@@ -40,20 +91,48 @@ async function getRoundSwaps(req, res) {
       [id]
     );
 
-    // 2. Fetch all eligible active participants for the recipient dropdown
-    const partsRes = await db.query(
-      `SELECT id as participant_id, participant_code, display_name 
-       FROM participants 
-       WHERE event_id = $1 AND status = 'active'
-       ORDER BY participant_code ASC`,
-      [round.event_id]
+    // 2. Fetch published organizer-fallback assignments (if any)
+    const fallbackRes = await db.query(
+      `SELECT
+        sa.id as swap_assignment_id,
+        sa.recipient_participant_id,
+        sa.code_block_id,
+        sa.custom_buggy_code,
+        sa.custom_error_count,
+        sa.is_published,
+        rp.participant_code as recipient_participant_code,
+        rp.display_name as recipient_display_name,
+        cb.title as challenge_title,
+        LOWER(cb.language) as language
+       FROM swap_assignments sa
+       JOIN participants rp ON sa.recipient_participant_id = rp.id
+       JOIN code_blocks cb ON sa.code_block_id = cb.id
+       WHERE sa.round_id = $1 AND COALESCE(sa.is_organizer_fallback, FALSE) = TRUE
+       ORDER BY rp.participant_code ASC`,
+      [id]
     );
 
+    // 3. Fetch available non-archived code blocks (contest + organizer library) for fallback bug injection
+    const blocksRes = await db.query(
+      `SELECT cb.id, cb.title, cb.description, LOWER(cb.language) as language, cb.difficulty, cb.original_code, cb.event_id
+       FROM code_blocks cb
+       WHERE COALESCE(cb.is_archived, FALSE) = FALSE
+         AND (cb.event_id = $1 OR EXISTS (SELECT 1 FROM contest_code_blocks ccb WHERE ccb.event_id = $1 AND ccb.code_block_id = cb.id) OR cb.organizer_id = $2)
+       ORDER BY CASE WHEN cb.event_id = $1 THEN 0 ELSE 1 END, cb.title ASC`,
+      [round.event_id, req.user.id]
+    );
+
+    const isPublished =
+      subsRes.rows.some((r) => r.is_published) || fallbackRes.rows.some((r) => r.is_published);
+
     return success(res, {
+      round,
       roundStatus: round.status,
       submissions: subsRes.rows,
-      eligibleRecipients: partsRes.rows,
-      isPublished: subsRes.rows.some(r => r.is_published)
+      fallbackAssignments: fallbackRes.rows,
+      eligibleRecipients,
+      availableCodeBlocks: blocksRes.rows,
+      isPublished,
     });
   } catch (err) {
     console.error('[Get Swaps Error]:', err);
@@ -61,7 +140,7 @@ async function getRoundSwaps(req, res) {
   }
 }
 
-// POST /api/rounds/:id/swaps/draft (Save draft or auto-derangement proposal)
+// POST /api/rounds/:id/swaps/draft (Auto-generate language-matched non-self derangement draft)
 async function generateDraftMappings(req, res) {
   try {
     const { id } = req.params;
@@ -78,7 +157,7 @@ async function generateDraftMappings(req, res) {
         p.participant_code,
         p.display_name,
         cb.title as challenge_title,
-        cb.language
+        LOWER(cb.language) as language
        FROM modification_submissions ms
        JOIN participants p ON ms.participant_id = p.id
        JOIN code_blocks cb ON ms.code_block_id = cb.id
@@ -86,13 +165,13 @@ async function generateDraftMappings(req, res) {
       [id]
     );
 
-    if (subsRes.rows.length < 2) {
-      return error(res, 'At least 2 participant submissions are required to perform a swap.', 400);
+    if (subsRes.rows.length === 0) {
+      return error(res, 'No participant submissions exist yet in this round.', 400);
     }
 
     const draftMappings = generateDerangementDraft(subsRes.rows);
 
-    return success(res, { draftMappings }, 'Auto-generated non-self swap draft generated successfully.');
+    return success(res, { draftMappings }, 'Language-matched swap draft generated successfully.');
   } catch (err) {
     console.error('[Draft Mappings Error]:', err);
     return error(res, 'Failed to generate draft mappings.', 500, err.message);
@@ -105,17 +184,14 @@ async function validateMappings(req, res) {
     const { id } = req.params;
     const { mappings } = req.body;
 
-    const roundRes = await db.query(`SELECT event_id FROM rounds WHERE id = $1`, [id]);
-    if (roundRes.rows.length === 0) return error(res, 'Round not found.', 404);
-    const eventId = roundRes.rows[0].event_id;
+    const ctx = await loadSwapRoundContext(id);
+    if (!ctx) return error(res, 'Round not found.', 404);
 
-    const partsRes = await db.query(`SELECT id FROM participants WHERE event_id = $1 AND status = 'active'`, [eventId]);
-    const eligibleIds = partsRes.rows.map(r => r.id);
-
-    const subsRes = await db.query(`SELECT participant_id FROM modification_submissions WHERE round_id = $1`, [id]);
-    const submittedIds = subsRes.rows.map(r => r.participant_id);
-
-    const validation = validateSwapMappings(mappings, eligibleIds, submittedIds);
+    const validation = validateSwapMappings(mappings, ctx.eligibleIds, ctx.submittedIds, {
+      participantLanguageMap: ctx.participantLanguageMap,
+      submissionLanguageMap: ctx.submissionLanguageMap,
+      maxErrorsPerRound: ctx.round.max_errors || 6,
+    });
 
     return success(res, validation);
   } catch (err) {
@@ -130,18 +206,14 @@ async function publishRoundSwaps(req, res) {
     const { id } = req.params;
     const { mappings } = req.body;
 
-    const roundRes = await db.query(`SELECT event_id, status FROM rounds WHERE id = $1`, [id]);
-    if (roundRes.rows.length === 0) return error(res, 'Round not found.', 404);
-    const round = roundRes.rows[0];
+    const ctx = await loadSwapRoundContext(id);
+    if (!ctx) return error(res, 'Round not found.', 404);
 
-    // Validate before publish
-    const partsRes = await db.query(`SELECT id FROM participants WHERE event_id = $1 AND status = 'active'`, [round.event_id]);
-    const eligibleIds = partsRes.rows.map(r => r.id);
-
-    const subsRes = await db.query(`SELECT participant_id FROM modification_submissions WHERE round_id = $1`, [id]);
-    const submittedIds = subsRes.rows.map(r => r.participant_id);
-
-    const validation = validateSwapMappings(mappings, eligibleIds, submittedIds);
+    const validation = validateSwapMappings(mappings, ctx.eligibleIds, ctx.submittedIds, {
+      participantLanguageMap: ctx.participantLanguageMap,
+      submissionLanguageMap: ctx.submissionLanguageMap,
+      maxErrorsPerRound: ctx.round.max_errors || 6,
+    });
     if (!validation.isValid) {
       return error(res, 'Swap validation failed: ' + validation.errors.join('; '), 400, validation.errors);
     }
@@ -149,19 +221,23 @@ async function publishRoundSwaps(req, res) {
     // Publish atomically
     const publishResult = await publishSwaps({
       roundId: id,
-      eventId: round.event_id,
+      eventId: ctx.round.event_id,
       mappings,
-      organizerId: req.user.id
+      organizerId: req.user.id,
     });
 
     // Notify all participants in this contest that swaps have been published and debugging has started!
-    emitToContest(round.event_id, 'swaps_published', {
+    emitToContest(ctx.round.event_id, 'swaps_published', {
       roundId: id,
       status: 'debugging',
-      publishedAt: publishResult.publishedAt
+      publishedAt: publishResult.publishedAt,
     });
 
-    return success(res, publishResult, `Swaps successfully published for ${publishResult.count} participants. Debugging phase is now active!`);
+    return success(
+      res,
+      publishResult,
+      `Published challenges for ${publishResult.count} participant(s). Debugging phase is now active!`
+    );
   } catch (err) {
     console.error('[Publish Swaps Error]:', err);
     return error(res, 'Failed to publish swap assignments.', 500, err.message);
@@ -172,5 +248,5 @@ module.exports = {
   getRoundSwaps,
   generateDraftMappings,
   validateMappings,
-  publishRoundSwaps
+  publishRoundSwaps,
 };

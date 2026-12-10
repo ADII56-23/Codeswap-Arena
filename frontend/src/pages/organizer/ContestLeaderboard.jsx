@@ -192,6 +192,7 @@ export default function ContestLeaderboard() {
           entries={overallEntries}
           title="Overall Contest Standings"
           isRound={false}
+          totalRounds={rounds.length || overallEntries[0]?.total_rounds || 1}
         />
       )}
     </div>

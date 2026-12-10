@@ -73,12 +73,49 @@ function prepareExecutableCode({ language, sourceCode = '', stdin = '' }) {
 }
 
 /**
+ * Neutralizes `package ...;` declarations in single-file Java runners while
+ * keeping line numbers identical so compiler diagnostics stay aligned.
+ */
+function stripJavaPackage(sourceCode) {
+  return String(sourceCode || '').replace(
+    /^(\s*)package\s+[A-Za-z_][\w.]*\s*;/gm,
+    '$1// package stripped for single-file runner'
+  );
+}
+
+/**
+ * Finds the Java class containing `main(...)` without mis-matching preceding
+ * helper classes (e.g., `class Node { ... } class Solution { public static void main... }`).
+ */
+function findJavaEntryClass(sourceCode) {
+  const code = String(sourceCode || '');
+  const classRegex = /\b(?:public\s+|final\s+|abstract\s+)*class\s+([A-Za-z_]\w*)[^{]*\{/g;
+  const classes = [];
+  let match;
+  while ((match = classRegex.exec(code)) !== null) {
+    classes.push({ name: match[1], index: match.index, bodyStart: match.index + match[0].length });
+  }
+
+  const mainSig = /\b(?:public\s+static|static\s+public)\s+void\s+main\s*\(/;
+  for (let i = 0; i < classes.length; i++) {
+    const start = classes[i].bodyStart;
+    const end = i + 1 < classes.length ? classes[i + 1].index : code.length;
+    if (mainSig.test(code.slice(start, end))) {
+      return classes[i].name;
+    }
+  }
+
+  const publicMatch = code.match(/\bpublic\s+(?:final\s+|abstract\s+)?class\s+([A-Za-z_]\w*)/);
+  return (publicMatch && publicMatch[1]) || (classes[0] && classes[0].name) || 'Main';
+}
+
+/**
  * Normalizes Java submissions for Judge0-compatible runners that compile
  * every file as `Main.java` and invoke `java Main`. Preserves existing
  * line numbers and class references (e.g., `public class Solution`).
  */
 function prepareJavaForJudge0(sourceCode) {
-  const code = String(sourceCode || '');
+  let code = stripJavaPackage(sourceCode);
   const hasPublicMain = /\bpublic\s+(?:final\s+|abstract\s+)?class\s+Main\b/.test(code);
   const hasMainClass = /\bclass\s+Main\b/.test(code);
   if (hasPublicMain || hasMainClass) {
@@ -91,9 +128,8 @@ function prepareJavaForJudge0(sourceCode) {
     '$1'
   );
 
-  const mainClassMatch = normalized.match(/\bclass\s+([A-Za-z_]\w*)[\s\S]*?\bstatic\s+void\s+main\b/);
-  if (mainClassMatch && mainClassMatch[1] !== 'Main') {
-    const entryClass = mainClassMatch[1];
+  const entryClass = findJavaEntryClass(normalized);
+  if (entryClass && entryClass !== 'Main') {
     normalized += `\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        ${entryClass}.main(args);\n    }\n}\n`;
   }
 
@@ -105,7 +141,8 @@ function prepareJavaForJudge0(sourceCode) {
  * `public class <Name>` when `<Name>` != `prog`.
  */
 function prepareJavaForWandbox(sourceCode) {
-  return String(sourceCode || '').replace(
+  const code = stripJavaPackage(sourceCode);
+  return code.replace(
     /\bpublic\s+((?:final\s+|abstract\s+)?class\s+[A-Za-z_]\w*)/,
     '$1'
   );
@@ -113,6 +150,8 @@ function prepareJavaForWandbox(sourceCode) {
 
 module.exports = {
   prepareExecutableCode,
+  stripJavaPackage,
+  findJavaEntryClass,
   prepareJavaForJudge0,
   prepareJavaForWandbox,
 };

@@ -112,6 +112,15 @@ export function AuthProvider({ children }) {
     throw new Error(res.message || 'Failed to update profile');
   };
 
+  const updateOrganizerProfile = async (payload) => {
+    const res = await authApi.updateOrganizerProfile(payload);
+    if (res.success && res.data?.user) {
+      setUser(res.data.user);
+      return res.data.user;
+    }
+    throw new Error(res.message || 'Failed to update organizer profile');
+  };
+
   const loginParticipant = async (credentials) => {
     const res = await authApi.loginParticipant(credentials);
     if (res.success && res.data?.token) {
@@ -175,6 +184,7 @@ export function AuthProvider({ children }) {
         joinContestAsStudent,
         switchStudentContest,
         updateStudentProfile,
+        updateOrganizerProfile,
         loginParticipant,
         directEnterParticipant,
         loginAdmin,

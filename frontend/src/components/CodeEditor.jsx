@@ -20,6 +20,7 @@ export default function CodeEditor({
   languageDisabled = false,
   readOnly = false,
   height = '500px',
+  fillHeight = false,
   onReset,
   onRun,
   isRunning = false,
@@ -59,7 +60,7 @@ export default function CodeEditor({
   };
 
   return (
-    <div className="flex flex-col rounded-xl overflow-hidden border border-[#27272e] bg-[#121215] shadow-xl">
+    <div className={`flex flex-col rounded-xl overflow-hidden border border-[#27272e] bg-[#121215] shadow-xl ${fillHeight ? 'lg:h-full lg:min-h-0' : ''}`}>
       {/* Editor Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 bg-[#0e0e11] border-b border-[#1f1f24] text-zinc-300">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -151,9 +152,9 @@ export default function CodeEditor({
       </div>
 
       {/* Monaco Container */}
-      <div className="w-full relative">
+      <div className={`w-full relative ${fillHeight ? 'h-[280px] sm:h-[320px] lg:h-auto lg:flex-1 lg:min-h-[140px]' : ''}`}>
         <Editor
-          height={height}
+          height={fillHeight ? '100%' : height}
           language={monacoLang}
           value={value}
           onMount={handleEditorMount}

@@ -94,6 +94,14 @@ async function initDb() {
         added_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
         UNIQUE(event_id, code_block_id)
       );
+      ALTER TABLE swap_assignments ALTER COLUMN modification_submission_id DROP NOT NULL;
+      ALTER TABLE swap_assignments ALTER COLUMN sender_participant_id DROP NOT NULL;
+      ALTER TABLE swap_assignments ADD COLUMN IF NOT EXISTS code_block_id UUID REFERENCES code_blocks(id) ON DELETE RESTRICT;
+      ALTER TABLE swap_assignments ADD COLUMN IF NOT EXISTS custom_buggy_code TEXT;
+      ALTER TABLE swap_assignments ADD COLUMN IF NOT EXISTS custom_error_count INT;
+      ALTER TABLE swap_assignments ADD COLUMN IF NOT EXISTS is_organizer_fallback BOOLEAN DEFAULT FALSE;
+      ALTER TABLE organizers ADD COLUMN IF NOT EXISTS avatar VARCHAR(64);
+      ALTER TABLE students ADD COLUMN IF NOT EXISTS avatar VARCHAR(64);
     `);
     await exec(`
       CREATE TABLE IF NOT EXISTS students (

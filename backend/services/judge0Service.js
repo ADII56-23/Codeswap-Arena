@@ -57,12 +57,13 @@ async function getLanguageId(language) {
 }
 
 async function runViaJudge0Endpoint({ url, headers = {}, language, sourceCode, stdin, timeLimitMs, engineLabel }) {
+  const baseUrl = url.replace(/\/$/, '');
   const langId = await getLanguageId(language);
   const finalSourceCode = String(language || '').toLowerCase() === 'java'
     ? prepareJavaForJudge0(sourceCode)
     : sourceCode;
   const submitResponse = await axios.post(
-    `${url.replace(/\/$/, '')}/submissions?base64_encoded=false&wait=true`,
+    `${baseUrl}/submissions?base64_encoded=false&wait=true`,
     {
       source_code: finalSourceCode,
       language_id: langId,
@@ -78,7 +79,31 @@ async function runViaJudge0Endpoint({ url, headers = {}, language, sourceCode, s
     }
   );
 
-  const data = submitResponse.data;
+  let data = submitResponse.data || {};
+  // Poll briefly if public Judge0 left the job In Queue (1) or Processing (2)
+  if ((data.status?.id === 1 || data.status?.id === 2) && data.token) {
+    for (let attempt = 0; attempt < 8; attempt++) {
+      await new Promise((r) => setTimeout(r, 700));
+      const pollRes = await axios.get(`${baseUrl}/submissions/${data.token}?base64_encoded=false`, {
+        headers,
+        timeout: 6000,
+      });
+      data = pollRes.data || data;
+      if (data.status?.id && data.status.id > 2) break;
+    }
+  }
+
+  const infraErrText = `${data.compile_output || ''}\n${data.stderr || ''}\n${data.message || ''}`.toLowerCase();
+  if (
+    data.status?.id === 1 ||
+    data.status?.id === 2 ||
+    (data.status?.id && data.status.id >= 13) ||
+    infraErrText.includes('oci runtime error') ||
+    infraErrText.includes('resource temporarily unavailable')
+  ) {
+    throw new Error(`Judge0 transient runner failure (${data.status?.description || 'unknown'})`);
+  }
+
   return {
     status: data.status ? data.status.description : 'Unknown',
     stdout: (data.stdout || '').trim(),

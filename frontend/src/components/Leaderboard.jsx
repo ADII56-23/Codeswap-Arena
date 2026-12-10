@@ -1,8 +1,15 @@
 import React, { useState } from 'react';
 import { Trophy, Search, CheckCircle2 } from 'lucide-react';
 
-export default function Leaderboard({ entries = [], title = 'Contest Leaderboard', hideScore = false }) {
+export default function Leaderboard({
+  entries = [],
+  title = 'Contest Leaderboard',
+  hideScore = false,
+  isRound = true,
+  totalRounds = null,
+}) {
   const [search, setSearch] = useState('');
+  const resolvedTotalRounds = totalRounds || entries[0]?.total_rounds || 1;
 
   const filtered = entries.filter(
     (e) =>
@@ -48,7 +55,9 @@ export default function Leaderboard({ entries = [], title = 'Contest Leaderboard
             <Trophy className="w-5 h-5 text-[#facc15]" /> {title}
           </h2>
           <p className="text-xs text-zinc-400 mt-0.5">
-            Fastest completely fixed team advances first; otherwise fewest unresolved errors wins
+            {isRound
+              ? 'Fastest completely fixed team advances first; otherwise fewest unresolved errors wins'
+              : `Overall score out of 100 across ${resolvedTotalRounds} round${resolvedTotalRounds === 1 ? '' : 's'} (100 pts/round based on test cases passed)`}
           </p>
         </div>
 
@@ -122,7 +131,7 @@ export default function Leaderboard({ entries = [], title = 'Contest Leaderboard
                       <CheckCircle2 className="w-3 h-3" />
                       {row.test_cases_passed !== undefined
                         ? `${row.test_cases_passed} / ${row.total_test_cases}`
-                        : `${row.total_tests_passed || 0}`}
+                        : `${row.total_tests_passed || 0}${row.total_test_cases ? ` / ${row.total_test_cases}` : ''}`}
                     </span>
                   </td>
                   <td className="py-3.5 px-4 text-center">
@@ -149,6 +158,11 @@ export default function Leaderboard({ entries = [], title = 'Contest Leaderboard
                       <span className="font-mono font-extrabold text-base text-[#facc15]">
                         {parseFloat(row.total_score || 0).toFixed(1)}
                       </span>
+                      {!isRound && (
+                        <span className="block font-mono text-[10px] text-zinc-500 whitespace-nowrap">
+                          {parseFloat(row.round_points_sum || 0).toFixed(0)}/{row.max_possible_points || (resolvedTotalRounds * 100)} pts • {row.completed_rounds_count || 0}/{row.total_rounds || resolvedTotalRounds} rnds
+                        </span>
+                      )}
                     </td>
                   )}
                 </tr>

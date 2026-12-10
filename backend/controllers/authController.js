@@ -45,6 +45,7 @@ function buildStudentPayload(student, activeParticipant = null) {
       email: student.email,
       institution: student.institution || '',
       bio: student.bio || '',
+      avatar: student.avatar || null,
       preferred_language: effectivePreferredLang,
       preferredLanguage: effectivePreferredLang,
       is_eliminated: Boolean(activeParticipant?.is_eliminated),
@@ -366,11 +367,14 @@ async function updateStudentProfile(req, res) {
       return error(res, 'Profile editing requires a registered Student Account.', 403);
     }
 
-    const { full_name, institution, preferred_language, bio } = req.body;
+    const { full_name, institution, preferred_language, bio, avatar } = req.body;
     const allowedLangs = ['python', 'javascript', 'cpp', 'java', 'c'];
     const cleanLang = preferred_language && allowedLangs.includes(String(preferred_language).toLowerCase())
       ? String(preferred_language).toLowerCase()
       : null;
+
+    const shouldUpdateAvatar = avatar !== undefined;
+    const cleanAvatar = shouldUpdateAvatar ? (String(avatar || '').trim().slice(0, 64) || null) : null;
 
     const result = await db.query(
       `UPDATE students SET
@@ -378,10 +382,19 @@ async function updateStudentProfile(req, res) {
         institution = COALESCE($2, institution),
         preferred_language = COALESCE($3, preferred_language),
         bio = COALESCE($4, bio),
+        avatar = CASE WHEN $5::boolean THEN $6 ELSE avatar END,
         updated_at = CURRENT_TIMESTAMP
-       WHERE id = $5
-       RETURNING id, full_name, email, institution, preferred_language, bio, is_active, created_at`,
-      [full_name?.trim() || null, institution !== undefined ? institution.trim() : null, cleanLang, bio !== undefined ? bio.trim() : null, studentId]
+       WHERE id = $7
+       RETURNING id, full_name, email, institution, preferred_language, bio, avatar, is_active, created_at`,
+      [
+        full_name?.trim() || null,
+        institution !== undefined ? institution.trim() : null,
+        cleanLang,
+        bio !== undefined ? bio.trim() : null,
+        shouldUpdateAvatar,
+        cleanAvatar,
+        studentId,
+      ]
     );
 
     if (result.rows.length === 0) return error(res, 'Student not found.', 404);
@@ -393,6 +406,44 @@ async function updateStudentProfile(req, res) {
   } catch (err) {
     console.error('[Update Student Profile Error]:', err);
     return error(res, 'Failed to update profile.', 500, err.message);
+  }
+}
+
+// Update signed-in organizer profile
+async function updateOrganizerProfile(req, res) {
+  try {
+    if (req.user.role !== 'organizer') {
+      return error(res, 'Organizer access required.', 403);
+    }
+
+    const { full_name, organization, bio, avatar } = req.body;
+    const shouldUpdateAvatar = avatar !== undefined;
+    const cleanAvatar = shouldUpdateAvatar ? (String(avatar || '').trim().slice(0, 64) || null) : null;
+
+    const result = await db.query(
+      `UPDATE organizers SET
+        full_name = COALESCE($1, full_name),
+        organization = COALESCE($2, organization),
+        bio = COALESCE($3, bio),
+        avatar = CASE WHEN $4::boolean THEN $5 ELSE avatar END,
+        updated_at = CURRENT_TIMESTAMP
+       WHERE id = $6
+       RETURNING id, full_name, email, organization, bio, avatar, is_active, created_at`,
+      [
+        full_name?.trim() || null,
+        organization !== undefined ? organization.trim() : null,
+        bio !== undefined ? bio.trim() : null,
+        shouldUpdateAvatar,
+        cleanAvatar,
+        req.user.id,
+      ]
+    );
+
+    if (result.rows.length === 0) return error(res, 'Organizer not found.', 404);
+    return success(res, { user: { ...result.rows[0], role: 'organizer' } }, 'Organizer profile updated successfully.');
+  } catch (err) {
+    console.error('[Update Organizer Profile Error]:', err);
+    return error(res, 'Failed to update organizer profile.', 500, err.message);
   }
 }
 
@@ -804,7 +855,7 @@ async function getMe(req, res) {
 
     if (role === 'organizer') {
       const result = await db.query(
-        `SELECT id, full_name, email, bio, organization, is_active, created_at FROM organizers WHERE id = $1`,
+        `SELECT id, full_name, email, bio, organization, avatar, is_active, created_at FROM organizers WHERE id = $1`,
         [id]
       );
       if (result.rows.length === 0) return error(res, 'Organizer not found.', 404);
@@ -814,7 +865,7 @@ async function getMe(req, res) {
     if (role === 'student') {
       const studentId = req.user.studentId || id;
       const stRes = await db.query(
-        `SELECT id, full_name, email, institution, preferred_language, bio, is_active, created_at FROM students WHERE id = $1`,
+        `SELECT id, full_name, email, institution, preferred_language, bio, avatar, is_active, created_at FROM students WHERE id = $1`,
         [studentId]
       );
       if (stRes.rows.length === 0) return error(res, 'Student not found.', 404);
@@ -864,6 +915,7 @@ module.exports = {
   switchStudentContest,
   getStudentContests,
   updateStudentProfile,
+  updateOrganizerProfile,
   loginParticipant,
   directEnterParticipant,
   loginAdmin,

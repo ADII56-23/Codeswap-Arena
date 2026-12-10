@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { v4: uuidv4 } = require('uuid');
+const { stripJavaPackage, findJavaEntryClass } = require('../utils/codeHarness');
 
 /**
  * Checks whether a compiler/runtime failure came from a missing or broken
@@ -18,6 +19,9 @@ function isEnvironmentFailure(res) {
     combined.includes('is not recognized as an internal or external command') ||
     combined.includes('enoent') ||
     combined.includes('no such file or directory') ||
+    combined.includes('could not reserve enough space') ||
+    combined.includes('unable to create new native thread') ||
+    combined.includes('resource temporarily unavailable') ||
     (res.timedOut && !combined.trim())
   );
 }
@@ -122,14 +126,13 @@ async function runInSandbox({ language, sourceCode, stdin = '', timeLimitMs = 30
       }
 
       case 'java': {
-        const publicMatch = String(sourceCode).match(/\bpublic\s+(?:final\s+|abstract\s+)?class\s+([A-Za-z_]\w*)/);
-        const mainClassMatch = String(sourceCode).match(/\bclass\s+([A-Za-z_]\w*)[\s\S]*?\bstatic\s+void\s+main\b/);
-        const className = (publicMatch && publicMatch[1]) || (mainClassMatch && mainClassMatch[1]) || 'Solution';
+        const cleanJava = stripJavaPackage(sourceCode);
+        const className = findJavaEntryClass(cleanJava);
 
         const srcPath = path.join(tempDir, `${className}.java`);
-        fs.writeFileSync(srcPath, sourceCode);
+        fs.writeFileSync(srcPath, cleanJava);
 
-        const compileRes = await spawnCommand('javac', [srcPath], tempDir, 15000);
+        const compileRes = await spawnCommand('javac', [srcPath], tempDir, 20000);
         if (compileRes.exitCode !== 0) {
           if (isEnvironmentFailure(compileRes)) {
             return {
@@ -150,7 +153,7 @@ async function runInSandbox({ language, sourceCode, stdin = '', timeLimitMs = 30
           };
         }
 
-        return await executeSubprocess('java', ['-cp', tempDir, className], stdin, tempDir, Math.max(timeLimitMs, 6000), startTime);
+        return await executeSubprocess('java', ['-Xmx256m', '-cp', tempDir, className], stdin, tempDir, Math.max(timeLimitMs, 8000), startTime);
       }
 
       default:

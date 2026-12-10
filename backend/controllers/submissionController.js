@@ -194,9 +194,10 @@ const fetchAssignedBugIntroTask = async (roundId, participantId) => {
           sa.id as swap_assignment_id,
           sa.round_id,
           sa.event_id,
-          ms.modified_code,
-          ms.error_count as inserted_errors_count,
-          ms.code_block_id,
+          sa.is_organizer_fallback,
+          COALESCE(sa.custom_buggy_code, ms.modified_code) as modified_code,
+          COALESCE(sa.custom_error_count, ms.error_count, 1) as inserted_errors_count,
+          COALESCE(sa.code_block_id, ms.code_block_id) as code_block_id,
           cb.title,
           cb.description,
           cb.language,
@@ -204,8 +205,8 @@ const fetchAssignedBugIntroTask = async (roundId, participantId) => {
           cb.expected_output,
           cb.time_limit_ms
          FROM swap_assignments sa
-         JOIN modification_submissions ms ON sa.modification_submission_id = ms.id
-         JOIN code_blocks cb ON ms.code_block_id = cb.id
+         LEFT JOIN modification_submissions ms ON sa.modification_submission_id = ms.id
+         JOIN code_blocks cb ON COALESCE(sa.code_block_id, ms.code_block_id) = cb.id
          WHERE sa.round_id = $1 AND sa.recipient_participant_id = $2 AND sa.is_published = TRUE`,
         [round.id, participantId]
       );
@@ -273,8 +274,8 @@ const fetchAssignedBugIntroTask = async (roundId, participantId) => {
       const fallbackTcRes = await db.query(
         `SELECT COUNT(tc.id)::int as total_test_cases
          FROM swap_assignments sa
-         JOIN modification_submissions ms ON sa.modification_submission_id = ms.id
-         JOIN test_cases tc ON tc.code_block_id = ms.code_block_id
+         LEFT JOIN modification_submissions ms ON sa.modification_submission_id = ms.id
+         JOIN test_cases tc ON tc.code_block_id = COALESCE(sa.code_block_id, ms.code_block_id)
          WHERE sa.round_id = $1 AND sa.recipient_participant_id = $2`,
         [round.id, participantId]
       );
@@ -437,10 +438,14 @@ async function submitDebuggingSolution(req, res) {
 
     // Fetch swap & original code info to measure correct fixes vs unresolved errors
     const swapContextRes = await db.query(
-      `SELECT ms.modified_code, ms.error_count, cb.original_code, cb.language as block_language
+      `SELECT
+        COALESCE(sa.custom_buggy_code, ms.modified_code) as modified_code,
+        COALESCE(sa.custom_error_count, ms.error_count, 1) as error_count,
+        cb.original_code,
+        cb.language as block_language
        FROM swap_assignments sa
-       JOIN modification_submissions ms ON sa.modification_submission_id = ms.id
-       JOIN code_blocks cb ON ms.code_block_id = cb.id
+       LEFT JOIN modification_submissions ms ON sa.modification_submission_id = ms.id
+       JOIN code_blocks cb ON COALESCE(sa.code_block_id, ms.code_block_id) = cb.id
        WHERE sa.id = $1`,
       [swap_assignment_id]
     );

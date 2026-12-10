@@ -21,7 +21,7 @@ async function getEvaluationsByEvent(req, res) {
         r.round_name,
         ds.bug_explanation,
         ds.submission_time as debug_submission_time,
-        ms.error_count as sender_error_count,
+        COALESCE(sa.custom_error_count, ms.error_count, 1) as sender_error_count,
         cb.title as challenge_title,
         cb.language
       FROM evaluations ev
@@ -29,8 +29,8 @@ async function getEvaluationsByEvent(req, res) {
       JOIN rounds r ON ev.round_id = r.id
       JOIN debug_submissions ds ON ev.debug_submission_id = ds.id
       JOIN swap_assignments sa ON ds.swap_assignment_id = sa.id
-      JOIN modification_submissions ms ON sa.modification_submission_id = ms.id
-      JOIN code_blocks cb ON ms.code_block_id = cb.id
+      LEFT JOIN modification_submissions ms ON sa.modification_submission_id = ms.id
+      JOIN code_blocks cb ON COALESCE(sa.code_block_id, ms.code_block_id) = cb.id
       WHERE ev.event_id = $1
     `;
     const params = [id];
@@ -66,7 +66,7 @@ async function getEvaluationDetails(req, res) {
         ds.corrected_code,
         ds.bug_explanation,
         ds.submission_time as debug_submission_time,
-        ms.modified_code as received_buggy_code,
+        COALESCE(sa.custom_buggy_code, ms.modified_code) as received_buggy_code,
         cb.title as challenge_title,
         cb.description as challenge_description,
         cb.language,
@@ -76,8 +76,8 @@ async function getEvaluationDetails(req, res) {
        JOIN rounds r ON ev.round_id = r.id
        JOIN debug_submissions ds ON ev.debug_submission_id = ds.id
        JOIN swap_assignments sa ON ds.swap_assignment_id = sa.id
-       JOIN modification_submissions ms ON sa.modification_submission_id = ms.id
-       JOIN code_blocks cb ON ms.code_block_id = cb.id
+       LEFT JOIN modification_submissions ms ON sa.modification_submission_id = ms.id
+       JOIN code_blocks cb ON COALESCE(sa.code_block_id, ms.code_block_id) = cb.id
        WHERE ev.id = $1`,
       [id]
     );
