@@ -176,11 +176,6 @@ Students can join directly through the contest entry page without creating an ac
 | alex@university.edu | Organizer@123 |
 | sarah@techclub.org | Organizer@123 |
 
-### Platform Administrator
-
-| Email | Password |
-|---|---|
-| admin@codeswaparena.com | Admin@123456 |
 
 **Note:** These are demonstration credentials for seeded environments. Do not use them in production.
 
