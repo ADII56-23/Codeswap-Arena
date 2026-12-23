@@ -204,8 +204,10 @@ This can be used to verify the competition flow and identify issues during devel
 ## 👨‍💻 Author
 
 **Aditya Kumar Nayak**
+**Mukhi Deepak**
 
 GitHub: [ADII56-23](https://github.com/ADII56-23)
+
 
 ## 📄 License
 
