@@ -1,84 +1,221 @@
 # CodeSwap Arena
 
-**Create. Swap. Debug. Win.**
+### Create. Swap. Debug. Win.
 
-**CodeSwap Arena** is a multi-organizer, multi-contest, multiplayer code debugging competition platform.
+CodeSwap Arena is a multiplayer coding competition platform where teams challenge each other by creating, swapping, and debugging intentionally modified programs.
 
-## How It Works
+Organizers can host multiple contests, manage teams, control competition rounds, and track results, while students can join directly using a contest code without creating an account.
 
-1. **Enter Directly (No Student Account Needed)** — Students/Teams simply enter the **Contest Code / PIN**, write their **Name / Team Name**, and pick an **Allowed Programming Language**. Organizers sign in with their organizer account.
-2. **Receive Ready-Made ~40-Line Code** — Organizers provide complete ~40-line programs across C, C++, Java, Python, and JavaScript. Teams do not write the original base program.
-3. **Introduce Intentional Errors (Max 6)** — Teams insert up to **6 intentional, reasonable errors/changes** into the given program while keeping core signatures intact. Live diff validation blocks `0` or `> 6` changes.
-4. **Anonymous Swap** — The platform's Derangement Engine anonymously swaps each modified submission to another team (`sender !== recipient`).
-5. **Repair & Evaluate** — Teams run and debug the received code, submit fixes, and are evaluated against automated hidden test cases plus organizer verification.
-6. **Qualify Across 4 Decreasing-Time Rounds** — Contests default to **4 rounds with decreasing time limits** (e.g., `15m/25m` -> `12m/20m` -> `10m/15m` -> `8m/10m`). The **fastest completely fixed team** advances; if nobody finishes 100%, advancement compares the **fewest unresolved errors** (most correct fixes).
+##  How It Works
 
-## Key Features
+The competition follows a simple process:
 
-- **Frictionless Student Entry & Organizer Auth**:
-  - Organizers register/log in with email & password to manage contests, co-organizers, code libraries, timers, swaps, and advancement.
-  - Students directly enter a Contest Code / PIN, write their name or team name, select a language, and launch straight into the arena (legacy Participant ID + Access Code login is also supported).
-- **Multi-Organizer & Multi-Contest Isolation**: Strict RBAC, contest ownership guards, co-organizer granular permissions, public discovery, and private PIN-protected contests.
-- **4-Round Tournament Progression**: Automated decreasing-timer round generation, editable pre-round timers, server-authoritative countdowns, pause/resume controls, and organizer-confirmed advancement filtering.
-- **Max 6 Errors Enforcement**: Client + server line-level LCS diff analysis enforcing 1 to 6 intentional modifications.
-- **Online Execution & Scoring**: Judge0 API integration with isolated local fallback runner for Python, JavaScript, C, C++, and Java.
+1. **Join a Contest:** Students enter a contest code or PIN, provide their name or team name, and select an allowed programming language. No student account is required.
 
-## Tech Stack
+2. **Get Your Code:** Each team receives a ready-made program of approximately 40 lines, prepared by the contest organizer.
 
-- **Frontend**: React 18, Vite, Tailwind CSS, React Router DOM, Monaco Editor, Axios, Socket.IO Client, Lucide React
-- **Backend**: Node.js, Express.js, Socket.IO, JWT, bcryptjs
-- **Database**: PostgreSQL (Neon / remote via `pg`, with automatic embedded `@electric-sql/pglite` fallback for zero-config local runs)
+3. **Introduce Bugs:** Teams modify the given program by introducing up to 6 intentional errors. The platform validates the changes and ensures the original function signatures remain intact.
 
-## Getting Started
+4. **Swap Anonymously:** Once submissions are ready, the platform anonymously exchanges modified programs between teams. A team never receives its own submission.
 
-1. **Install dependencies**:
-   ```bash
-   npm run install:all
-   ```
+5. **Debug and Compete:** Teams inspect the received code, identify the errors, fix them, and submit their solutions for evaluation through automated test cases and organizer verification.
 
-2. **Configure environment (optional for local mode)**:
-   Copy `backend/.env.example` to `backend/.env` if deploying with Neon PostgreSQL or Judge0:
-   ```env
-   PORT=5000
-   DATABASE_URL=your_neon_postgresql_url
-   JWT_SECRET=your_jwt_secret
-   JUDGE0_API_URL=https://judge0-ce.p.rapidapi.com
-   JUDGE0_API_KEY=your_rapidapi_key
-   ```
-   *(If `DATABASE_URL` is omitted locally, the backend automatically uses embedded PostgreSQL via PGlite.)*
+6. **Advance Through Rounds:** The competition runs across four rounds, each with a shorter time limit. Teams that successfully fix all errors have priority. If no team achieves a complete solution, advancement is based on the number of errors correctly fixed.
 
-3. **Run database migration & seed**:
-   ```bash
-   cd backend
-   node database/migrate.js
-   node database/seed.js
-   ```
+##  Key Features
 
-4. **Start backend & frontend**:
-   ```bash
-   npm run dev
-   ```
+###  Multiplayer Coding Competitions
+- Multiple organizers can create and manage their own contests.
+- Students can participate individually or as teams.
+- Anonymous code swapping creates a competitive debugging experience.
+- Four-round tournament progression with decreasing time limits.
 
-## Demo Credentials (After Seeding)
+###  Contest and Organizer Management
+- Organizer registration and secure login.
+- Role-based access control (RBAC).
+- Support for multiple organizers and co-organizers.
+- Granular permissions for contest management.
+- Public contests and private PIN-protected contests.
+  
+###  Interactive Coding Environment
+- Monaco Editor for an enhanced coding experience.
+- Support for C, C++, Java, Python, and JavaScript.
+- Ready-made programs supplied by organizers.
+- Line-level change validation using LCS diff analysis.
+- Maximum of 6 intentional modifications per submission.
 
-- **Student / Team Direct Entry** (`/student/login` or `/join-pin`):
-  - **Public Live Contest Code**: `BUG2026` (or `WEB2026`)
-  - **Private Contest PIN**: `889900`
-  - Just enter the code, type your name/team name, and pick a language!
-- **Organizer Accounts** (`/login`):
-  - `alex@university.edu` / `Organizer@123`
-  - `sarah@techclub.org` / `Organizer@123`
-- **Platform Admin** (`/admin/login`):
-  - `admin@codeswaparena.com` / `Admin@123456`
+###  Real-Time Competition
+- Live communication powered by Socket.IO.
+- Server-controlled countdown timers.
+- Pause and resume controls for organizers.
+- Automated anonymous team swapping.
+- Organizer-controlled advancement between rounds.
 
-## Automated End-to-End Verification
+###  Code Execution and Evaluation
+- Judge0 API integration for online code execution.
+- Local fallback runner for supported languages.
+- Automated hidden test-case evaluation.
+- Organizer verification of submitted solutions.
+- Performance-based team advancement.
 
-With the backend server running on port 5000:
+## Interface
+
+### Dashboard
+<img width="956" height="441" alt="image" src="https://github.com/user-attachments/assets/ab201421-d349-41a3-98f3-cc9eb55ce1f3" />
+
+### Student code Arena
+<img width="947" height="457" alt="image" src="https://github.com/user-attachments/assets/f8357bdb-35a5-4f84-94a7-fc9b3f4241a0" />
+
+### Organizer Dashboard
+<img width="957" height="466" alt="image" src="https://github.com/user-attachments/assets/26c15e8d-afa1-4590-a375-601805d3ffd0" />
+
+### Code Swap management
+<img width="957" height="447" alt="image" src="https://github.com/user-attachments/assets/1394a6ec-a905-425f-87cc-99d2c652a5c3" />
+
+### Code Library
+<img width="945" height="448" alt="image" src="https://github.com/user-attachments/assets/a9942331-915e-4ba1-9f36-30a7753bb7d3" />
+
+
+
+
+## 🛠️ Tech Stack
+
+| Layer | Technologies |
+|---|---|
+| Frontend | React 18, Vite, Tailwind CSS |
+| Routing | React Router DOM |
+| Code Editor | Monaco Editor |
+| Backend | Node.js, Express.js |
+| Real-Time Communication | Socket.IO |
+| Authentication | JWT, bcryptjs |
+| Database | PostgreSQL, Neon |
+| Local Database | PGlite |
+| Code Execution | Judge0 API |
+| HTTP Client | Axios |
+| Icons | Lucide React |
+
+## ⚙️ Getting Started
+
+### Prerequisites
+
+Make sure you have installed:
+
+- Node.js
+- npm
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/ADII56-23/Codeswap-Arena.git
+
+cd Codeswap-Arena
+```
+
+### 2. Install Dependencies
+
+Install the dependencies for the project:
+
+```bash
+npm run install:all
+```
+
+### 3. Configure Environment Variables
+
+For local development, the application can use its embedded PGlite database.
+
+For remote PostgreSQL and Judge0 integration, create a `.env` file inside the `backend` directory using the provided example:
+
+```env
+PORT=5000
+DATABASE_URL=your_neon_postgresql_url
+JWT_SECRET=your_secure_jwt_secret
+JUDGE0_API_URL=https://judge0-ce.p.rapidapi.com
+JUDGE0_API_KEY=your_rapidapi_key
+```
+
+Keep your actual credentials private. don't commit your `.env` file to GitHub.
+
+### 4. Run Database Migrations and Seed Data
+
 ```bash
 cd backend
+
+node database/migrate.js
+
+node database/seed.js
+```
+
+### 5. Start the Application
+
+Return to the project root and start the development servers:
+
+```bash
+cd ..
+
+npm run dev
+```
+
+The backend runs on port `5000`, while the frontend uses the configured Vite development server.
+
+## demo 
+
+### Student / Team Access
+
+Students can join directly through the contest entry page without creating an account.
+
+| Access Type | Code |
+|---|---|
+| Public Contest | `BUG2026` |
+| Alternate Public Contest | `WEB2026` |
+| Private Contest PIN | `889900` |
+
+### Organizer Accounts
+
+| Email | Password |
+|---|---|
+| alex@university.edu | Organizer@123 |
+| sarah@techclub.org | Organizer@123 |
+
+### Platform Administrator
+
+| Email | Password |
+|---|---|
+| admin@codeswaparena.com | Admin@123456 |
+
+**Note:** These are demonstration credentials for seeded environments. Do not use them in production.
+
+## 🧪 Automated Testing
+
+CodeSwap Arena includes an automated simulation script for testing competition workflows.
+
+With the backend running on port `5000`, execute:
+
+```bash
+cd backend
+
 node test/simulation.js
 ```
 
-## License
+This can be used to verify the competition flow and identify issues during development.
 
-MIT
+## 🔮 Future Improvements
+
+- Enhanced competition analytics and performance reports.
+- More advanced debugging challenges.
+- Improved leaderboard and ranking system.
+- Additional programming language support.
+- More detailed organizer dashboards.
+
+## 👨‍💻 Author
+
+**Aditya Kumar Nayak**
+
+GitHub: [ADII56-23](https://github.com/ADII56-23)
+
+## 📄 License
+
+This project is licensed under the MIT License. See the `LICENSE` file for details.
+
+---
+
+**CodeSwap Arena — Create. Swap. Debug. Win.**
